@@ -1,0 +1,143 @@
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
+
+type ApiPayload = Record<string, any>;
+
+function getToken() {
+  return localStorage.getItem('authToken');
+}
+
+function setToken(token?: string) {
+  if (token) localStorage.setItem('authToken', token);
+}
+
+function buildUrl(path: string) {
+  return `${API_BASE_URL}${path}`;
+}
+
+function authHeaders(json = true): HeadersInit {
+  const headers: Record<string, string> = {};
+  const token = getToken();
+  if (json) headers['Content-Type'] = 'application/json';
+  if (token) headers.Authorization = `Bearer ${token}`;
+  return headers;
+}
+
+function base64ToBlob(content: string, mimeType?: string) {
+  const byteCharacters = atob(content);
+  const byteArrays = [];
+
+  for (let offset = 0; offset < byteCharacters.length; offset += 512) {
+    const slice = byteCharacters.slice(offset, offset + 512);
+    const byteNumbers = new Array(slice.length);
+    for (let i = 0; i < slice.length; i += 1) byteNumbers[i] = slice.charCodeAt(i);
+    byteArrays.push(new Uint8Array(byteNumbers));
+  }
+
+  return new Blob(byteArrays, { type: mimeType || 'application/octet-stream' });
+}
+
+async function request(path: string, options: RequestInit = {}) {
+  const response = await fetch(buildUrl(path), {
+    ...options,
+    headers: {
+      ...authHeaders(!(options.body instanceof FormData)),
+      ...(options.headers || {}),
+    },
+  });
+
+  const text = await response.text();
+  const body = text ? JSON.parse(text) : {};
+
+  if (!response.ok) {
+    return {
+      success: false,
+      error: body.error || body.message || `Request failed with status ${response.status}`,
+    };
+  }
+
+  return body;
+}
+
+async function uploadFile(data: ApiPayload) {
+  const form = new FormData();
+  form.append('ticketNo', data.ticketNo || '');
+  form.append('description', data.description || '');
+
+  if (data.file instanceof File) {
+    form.append('file', data.file);
+  } else {
+    const blob = base64ToBlob(data.content || '', data.mimeType);
+    form.append('file', blob, data.fileName || 'upload');
+  }
+
+  return request('/api/files/upload', { method: 'POST', body: form });
+}
+
+const routes: Record<string, (data: ApiPayload) => Promise<any>> = {
+  login: async data => {
+    const result = await request('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ user: data.user, password: data.password }),
+    });
+    setToken(result.token);
+    return result;
+  },
+  signup: data => request('/api/auth/signup', { method: 'POST', body: JSON.stringify(data) }),
+  getUsers: () => request(getToken() ? '/api/auth/users' : '/api/auth/public-users'),
+  updateUserProfile: data => request('/api/auth/profile', { method: 'PUT', body: JSON.stringify(data) }),
+
+  getMasterData: () => request('/api/master-data'),
+
+  getMasterList: data => request(`/api/masters/${data.type}`),
+  createMasterEntry: data => request(`/api/masters/${data.type}`, {
+    method: 'POST',
+    body: JSON.stringify({ name: data.name, code: data.code }),
+  }),
+  updateMasterEntry: data => request(`/api/masters/${data.type}/${data.id}`, {
+    method: 'PUT',
+    body: JSON.stringify({ name: data.name, isActive: data.isActive, code: data.code }),
+  }),
+  deleteMasterEntry: data => request(`/api/masters/${data.type}/${data.id}`, { method: 'DELETE' }),
+
+  getSettings: () => request('/api/settings'),
+  updateSetting: data => request(`/api/settings/${data.key}`, {
+    method: 'PUT',
+    body: JSON.stringify({ value: data.value }),
+  }),
+
+  getTickets: () => request('/api/tickets'),
+  createTicket: data => request('/api/tickets', { method: 'POST', body: JSON.stringify(data) }),
+  updateTicket: data => request(`/api/tickets/${encodeURIComponent(data.ticketNo)}`, {
+    method: 'PUT',
+    body: JSON.stringify(data),
+  }),
+
+  getDeveloperLogs: () => request('/api/dev-logs'),
+  createSchedule: data => request('/api/dev-logs/schedule', { method: 'POST', body: JSON.stringify(data) }),
+  updateSchedule: data => request(`/api/dev-logs/schedule/${encodeURIComponent(data.logId)}`, {
+    method: 'PUT',
+    body: JSON.stringify(data),
+  }),
+  deleteSchedule: data => request(`/api/dev-logs/schedule/${encodeURIComponent(data.logId)}`, { method: 'DELETE' }),
+  logWork: data => request('/api/dev-logs/work', { method: 'POST', body: JSON.stringify(data) }),
+
+  getComments: data => request(data.ticketNo ? `/api/comments/${encodeURIComponent(data.ticketNo)}` : '/api/comments'),
+  addComment: data => request('/api/comments', { method: 'POST', body: JSON.stringify(data) }),
+
+  getFiles: data => request(data.ticketNo ? `/api/files/${encodeURIComponent(data.ticketNo)}` : '/api/files'),
+  uploadFile,
+
+  sendEmailNotification: data => request('/api/notifications/email', { method: 'POST', body: JSON.stringify(data) }),
+  savePushSubscription: data => request('/api/notifications/subscribe', { method: 'POST', body: JSON.stringify(data) }),
+};
+
+export async function apiCall(action: string, data: ApiPayload = {}): Promise<any> {
+  try {
+    const handler = routes[action];
+    if (!handler) return { success: false, error: `Unsupported API action: ${action}` };
+    return await handler(data);
+  } catch (error: any) {
+    console.error('API Error:', error);
+    return { success: false, error: error.message };
+  }
+}

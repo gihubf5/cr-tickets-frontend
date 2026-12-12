@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Offline - CR Tickets</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .offline-animation {
+            animation: float 3s ease-in-out infinite;
+        }
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-20px); }
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-blue-900 to-indigo-900 min-h-screen flex items-center justify-center">
+    <div class="text-center text-white p-8">
+        <div class="offline-animation mb-8">
+            <div class="w-32 h-32 bg-white/10 rounded-full flex items-center justify-center mx-auto backdrop-blur">
+                <i class="fas fa-wifi text-6xl text-gray-400"></i>
+            </div>
+        </div>
+        
+        <h1 class="text-4xl font-bold mb-4">You're Offline</h1>
+        <p class="text-xl text-gray-300 mb-8 max-w-md">
+            It looks like you've lost your internet connection. Some features may be limited.
+        </p>
+        
+        <div class="bg-white/10 rounded-2xl p-6 backdrop-blur max-w-md mx-auto">
+            <h2 class="text-lg font-semibold mb-4">
+                <i class="fas fa-lightbulb mr-2 text-yellow-400"></i>While Offline You Can:
+            </h2>
+            <ul class="text-left space-y-3 text-gray-200">
+                <li><i class="fas fa-check mr-2 text-green-400"></i>View cached tickets</li>
+                <li><i class="fas fa-check mr-2 text-green-400"></i>Draft new tickets</li>
+                <li><i class="fas fa-check mr-2 text-green-400"></i>See your recent work logs</li>
+                <li><i class="fas fa-check mr-2 text-green-400"></i>Access developer schedules</li>
+            </ul>
+        </div>
+        
+        <button onclick="window.location.reload()" class="mt-8 bg-blue-600 hover:bg-blue-700 text-white px-8 py-3 rounded-full font-semibold transition shadow-lg">
+            <i class="fas fa-redo mr-2"></i>Try Again
+        </button>
+    </div>
+</body>
+</html>
