@@ -279,11 +279,11 @@ export function TicketDetailPage() {
   const files = useMemo(() => allFiles.filter(f => f.TicketNo === selectedTicketNo), [allFiles, selectedTicketNo]);
 
   const [dev, setDev] = useState('');
-  const [ver, setVer] = useState('');
+  const [releaseId, setReleaseId] = useState<number | ''>('');
   const [status, setStatus] = useState('');
 
   useEffect(() => {
-    if (ticket) { setDev(ticket.Developer); setVer(ticket.VersionReleaseNo); setStatus(ticket.Status); }
+    if (ticket) { setDev(ticket.Developer); setReleaseId(ticket.ReleaseId || ''); setStatus(ticket.Status); }
   }, [ticket]);
 
   if (!ticket) return (
@@ -293,17 +293,30 @@ export function TicketDetailPage() {
     </div>
   );
 
+  const isAdmin = currentUser?.UserType === 'Admin';
+  const isTeamLead = currentUser?.UserType === 'Team Lead';
+  const canTriage = isAdmin || isTeamLead;
+  const isOwnTicketDeveloper = currentUser?.UserType === 'Developer' && currentUser.User === ticket.Developer;
+
   const handleUpdate = async () => {
     setUpdating(true);
     const oldStatus = ticket.Status;
-    const r = await callApi('updateTicket', { ticketNo: ticket.TicketNo, developer: dev, version: ver, status });
+    const r = await callApi('updateTicket', { ticketNo: ticket.TicketNo, developer: dev, releaseId: releaseId || null, status });
     if (r.success) {
       showToast('Ticket updated!');
-      if (oldStatus !== status || dev !== ticket.Developer || ver !== ticket.VersionReleaseNo) {
-        await callApi('sendEmailNotification', { type: 'ticketUpdated', ticketNo: ticket.TicketNo, oldStatus, newStatus: status, developer: dev, version: ver });
+      if (oldStatus !== status || dev !== ticket.Developer || releaseId !== (ticket.ReleaseId || '')) {
+        await callApi('sendEmailNotification', { type: 'ticketUpdated', ticketNo: ticket.TicketNo, oldStatus, newStatus: status, developer: dev });
       }
       await refreshData();
     } else showToast(r.error || 'Update failed', 'error');
+    setUpdating(false);
+  };
+
+  const handleMoveToCodeReview = async () => {
+    setUpdating(true);
+    const r = await callApi('updateTicket', { ticketNo: ticket.TicketNo, status: 'Code Review / Merge Queue' });
+    if (r.success) { showToast('Moved to Code Review / Merge Queue!'); await refreshData(); }
+    else showToast(r.error || 'Update failed', 'error');
     setUpdating(false);
   };
 
@@ -322,6 +335,12 @@ export function TicketDetailPage() {
             <h2 className="text-xl font-bold">{ticket.TicketNo}</h2>
             <StatusBadge status={ticket.Status} />
           </div>
+          {isOwnTicketDeveloper && ticket.Status === 'Under Development' && (
+            <button onClick={handleMoveToCodeReview} disabled={updating}
+              className="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-indigo-700 disabled:opacity-50">
+              Move to Code Review
+            </button>
+          )}
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm mb-6">
           {infoItem('Created By', ticket.User)}
@@ -334,6 +353,8 @@ export function TicketDetailPage() {
           {infoItem('Department', ticket.Department)}
           {infoItem('Version', ticket.VersionReleaseNo || 'Not assigned')}
           {infoItem('Developer', ticket.Developer || 'Not assigned')}
+          {infoItem('Tester', ticket.Tester || 'Not assigned')}
+          {infoItem('Testing Status', ticket.TestingStatus || 'Not Started')}
         </div>
         <div className="mb-6">
           <p className="text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-1">Description</p>
@@ -408,10 +429,10 @@ export function TicketDetailPage() {
           )}
         </div>
 
-        {/* Admin Actions */}
-        {currentUser?.UserType === 'Admin' && (
+        {/* Triage Actions */}
+        {canTriage && (
           <div className="border-t pt-6 mt-6">
-            <h4 className="font-semibold mb-4 flex items-center gap-2"><Save size={16} /> Admin Actions</h4>
+            <h4 className="font-semibold mb-4 flex items-center gap-2"><Save size={16} /> Triage Actions</h4>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div>
                 <label className="text-xs font-bold text-gray-400 uppercase">Developer</label>
@@ -421,11 +442,19 @@ export function TicketDetailPage() {
                 </select>
               </div>
               <div>
-                <label className="text-xs font-bold text-gray-400 uppercase">Version</label>
-                <select value={ver} onChange={e => setVer(e.target.value)} className="w-full mt-1 px-3 py-2 border rounded-lg text-sm bg-white">
-                  <option value="">Select Version</option>
-                  {safeArr(masterData?.versions).map(v => <option key={v} value={v}>{v}</option>)}
-                </select>
+                <label className="text-xs font-bold text-gray-400 uppercase">Release</label>
+                {ticket.ReleaseStatus && !['Planning', 'Active'].includes(ticket.ReleaseStatus) ? (
+                  <p className="w-full mt-1 px-3 py-2 border rounded-lg text-sm bg-gray-50 text-gray-500">
+                    {ticket.VersionReleaseNo} (locked — release is {ticket.ReleaseStatus})
+                  </p>
+                ) : (
+                  <select value={releaseId} onChange={e => setReleaseId(e.target.value ? Number(e.target.value) : '')} className="w-full mt-1 px-3 py-2 border rounded-lg text-sm bg-white">
+                    <option value="">No Release</option>
+                    {safeArr(masterData?.releases).filter(r => ['Planning', 'Active'].includes(r.status)).map(r => (
+                      <option key={r.id} value={r.id}>{r.name}</option>
+                    ))}
+                  </select>
+                )}
               </div>
               <div>
                 <label className="text-xs font-bold text-gray-400 uppercase">Status</label>

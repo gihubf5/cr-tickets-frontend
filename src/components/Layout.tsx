@@ -4,7 +4,7 @@ import type { PageType } from '../types';
 import {
   Home, Ticket, PlusCircle, Users, ClipboardList, Calendar, BarChart3,
   UserCog, CheckSquare, History, PauseCircle, Clock, Search,
-  Bell, User, Menu, LogOut, X, Settings,
+  Bell, User, Menu, LogOut, X, Settings, GitBranch,
 } from 'lucide-react';
 
 interface MenuItem { id: PageType; icon: React.ReactNode; label: string }
@@ -17,6 +17,7 @@ const pageTitles: Record<string, string> = {
   devAssignments: 'Developer Assignments', schedule: 'Work Schedule',
   reports: 'Reports & Analytics', users: 'User Management', profile: 'My Profile', leaveReport: 'Leave Report',
   masters: 'Master Data', taskAnalysis: 'Task Analysis', workloadForecast: 'Workload Forecasting',
+  releases: 'Releases', testingQueue: 'Testing Queue',
 };
 
 function getMenuItems(ut: string, allowSupportCreateTicket: boolean): MenuItem[] {
@@ -39,10 +40,35 @@ function getMenuItems(ut: string, allowSupportCreateTicket: boolean): MenuItem[]
     { id: 'myTickets', icon: <Ticket size={20} />, label: 'My Tickets' },
     ...(allowSupportCreateTicket ? [{ id: 'createTicket' as PageType, icon: <PlusCircle size={20} />, label: 'Create Ticket' }] : []),
     { id: 'search', icon: <Search size={20} />, label: 'Search Tickets' },
+    { id: 'testingQueue', icon: <CheckSquare size={20} />, label: 'Testing Queue' },
   ];
   if (ut === 'HR') return [
     { id: 'dashboard', icon: <Home size={20} />, label: 'Dashboard' },
     { id: 'leaveReport', icon: <BarChart3 size={20} />, label: 'Leave Report' },
+  ];
+  if (ut === 'Delivery Manager') return [
+    { id: 'dashboard', icon: <Home size={20} />, label: 'Dashboard' },
+    { id: 'releases', icon: <GitBranch size={20} />, label: 'Releases' },
+    { id: 'reports', icon: <BarChart3 size={20} />, label: 'Reports & Analytics' },
+    { id: 'taskAnalysis', icon: <BarChart3 size={20} />, label: 'Task Analysis' },
+  ];
+  if (ut === 'Team Lead') return [
+    { id: 'dashboard', icon: <Home size={20} />, label: 'Dashboard' },
+    { id: 'tickets', icon: <Ticket size={20} />, label: 'All Tickets' },
+    { id: 'createTicket', icon: <PlusCircle size={20} />, label: 'Create Ticket' },
+    { id: 'schedule', icon: <Calendar size={20} />, label: 'Work Schedule' },
+    { id: 'taskAnalysis', icon: <BarChart3 size={20} />, label: 'Task Analysis' },
+    { id: 'workloadForecast', icon: <Calendar size={20} />, label: 'Workload Forecast' },
+    { id: 'leaveReport', icon: <Calendar size={20} />, label: 'Leave Report' },
+  ];
+  if (ut === 'Manager') return [
+    { id: 'dashboard', icon: <Home size={20} />, label: 'Dashboard' },
+    { id: 'search', icon: <Search size={20} />, label: 'Search Tickets' },
+    { id: 'testingQueue', icon: <CheckSquare size={20} />, label: 'Testing Queue' },
+    { id: 'reports', icon: <BarChart3 size={20} />, label: 'Reports & Analytics' },
+    { id: 'taskAnalysis', icon: <BarChart3 size={20} />, label: 'Task Analysis' },
+    { id: 'workloadForecast', icon: <Calendar size={20} />, label: 'Workload Forecast' },
+    { id: 'leaveReport', icon: <Calendar size={20} />, label: 'Leave Report' },
   ];
   return [
     { id: 'dashboard', icon: <Home size={20} />, label: 'Dashboard' },

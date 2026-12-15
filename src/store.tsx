@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { apiCall } from './api';
-import type { User, Ticket, DeveloperLog, TicketComment, TicketFile, MasterData, AppNotification, PageType } from './types';
+import type { User, Ticket, DeveloperLog, TicketComment, TicketFile, MasterData, AppNotification, PageType, ReleaseOption } from './types';
 
 export const safeArr = <T,>(arr?: T[] | null): T[] => Array.isArray(arr) ? arr.filter(x => x !== null && x !== undefined) : [];
 
@@ -46,6 +46,8 @@ interface StoreContextType {
   appSettings: Record<string, string>;
   loadSettings: () => Promise<void>;
   updateAppSetting: (key: string, value: string) => Promise<boolean>;
+  allReleases: ReleaseOption[];
+  loadReleases: () => Promise<void>;
 }
 
 // Note: You must replace this with your generated VAPID Public Key
@@ -62,7 +64,7 @@ function urlBase64ToUint8Array(base64String: string) {
   return outputArray;
 }
 
-const defaultMaster: MasterData = { clients: [], statuses: [], crTypes: [], versions: [], userTypes: [], developers: [], ticketTypes: [] };
+const defaultMaster: MasterData = { clients: [], statuses: [], crTypes: [], versions: [], userTypes: [], developers: [], supportStaff: [], ticketTypes: [], releases: [] };
 const StoreContext = createContext<StoreContextType | null>(null);
 
 export function useStore() {
@@ -75,6 +77,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [masterData, setMasterData] = useState<MasterData>(defaultMaster);
   const [appSettings, setAppSettings] = useState<Record<string, string>>({});
+  const [allReleases, setAllReleases] = useState<ReleaseOption[]>([]);
   const [allTickets, setAllTickets] = useState<Ticket[]>([]);
   const [developerLogs, setDeveloperLogs] = useState<DeveloperLog[]>([]);
   const [allComments, setAllComments] = useState<TicketComment[]>([]);
@@ -170,6 +173,27 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const loadSettings = useCallback(async () => {
     const r = await callApi('getSettings');
     if (r?.success) setAppSettings(r.settings || {});
+  }, [callApi]);
+
+  const loadReleases = useCallback(async () => {
+    const r = await callApi('getReleases');
+    if (r?.success) {
+      setAllReleases(safeArr(r.releases).map((row: any): ReleaseOption => ({
+        id: row.id,
+        name: row.name,
+        status: row.status,
+        description: row.description,
+        plannedDevStartDate: row.planned_dev_start_date,
+        plannedDevFreezeDate: row.planned_dev_freeze_date,
+        plannedMergeReviewStartDate: row.planned_merge_review_start_date,
+        plannedTestReleaseDate: row.planned_test_release_date,
+        plannedFinalReleaseDate: row.planned_final_release_date,
+        actualTestReleaseDate: row.actual_test_release_date,
+        actualReleaseDate: row.actual_release_date,
+        totalTickets: Number(row.total_tickets) || 0,
+        openTickets: Number(row.open_tickets) || 0,
+      })));
+    }
   }, [callApi]);
 
   const updateAppSetting = useCallback(async (key: string, value: string) => {
@@ -352,7 +376,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (currentUser && !initialized) {
       setInitialized(true);
-      (async () => { await Promise.all([loadMasterData(), refreshData(), loadSettings()]); })();
+      (async () => { await Promise.all([loadMasterData(), refreshData(), loadSettings(), loadReleases()]); })();
     }
   }, [currentUser, initialized]); // eslint-disable-line
 
@@ -369,6 +393,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     openModal, closeModal, toggleSidebar, setSidebarOpen, updateProfile, viewTicket,
     loadMasterData, readNotifications, markAsRead, markAllAsRead, subscribeToPush,
     appSettings, loadSettings, updateAppSetting,
+    allReleases, loadReleases,
   };
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

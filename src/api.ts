@@ -111,6 +111,19 @@ const routes: Record<string, (data: ApiPayload) => Promise<any>> = {
     method: 'PUT',
     body: JSON.stringify(data),
   }),
+  updateTesting: data => request(`/api/tickets/${encodeURIComponent(data.ticketNo)}/testing`, {
+    method: 'PUT',
+    body: JSON.stringify({ testingStatus: data.testingStatus, testingNotes: data.testingNotes }),
+  }),
+  approveTicketRelease: data => request(`/api/tickets/${encodeURIComponent(data.ticketNo)}/approve-release`, { method: 'POST' }),
+  sendTicketBack: data => request(`/api/tickets/${encodeURIComponent(data.ticketNo)}/send-back`, { method: 'POST' }),
+
+  getReleases: () => request('/api/releases'),
+  getRelease: data => request(`/api/releases/${data.id}`),
+  createRelease: data => request('/api/releases', { method: 'POST', body: JSON.stringify(data) }),
+  updateRelease: data => request(`/api/releases/${data.id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  updateReleaseStatus: data => request(`/api/releases/${data.id}/status`, { method: 'PUT', body: JSON.stringify(data) }),
+  deleteRelease: data => request(`/api/releases/${data.id}`, { method: 'DELETE' }),
 
   getDeveloperLogs: () => request('/api/dev-logs'),
   createSchedule: data => request('/api/dev-logs/schedule', { method: 'POST', body: JSON.stringify(data) }),

@@ -5,14 +5,16 @@ const PENDING_STATUSES = ['Documentation Pending', 'Approved for Development', '
 
 export function TaskAnalysisPage() {
   const { currentUser, allTickets, developerLogs, masterData } = useStore();
-  const isAdmin = currentUser?.UserType === 'Admin';
+  const canFilterOthers = ['Admin', 'Team Lead', 'Manager'].includes(currentUser?.UserType || '');
   const [devFilter, setDevFilter] = useState('');
+  const [releaseFilter, setReleaseFilter] = useState('');
 
   const scopedTickets = useMemo(() => {
-    if (!isAdmin) return allTickets.filter(t => t.Developer === currentUser?.User);
-    if (devFilter) return allTickets.filter(t => t.Developer === devFilter);
-    return allTickets;
-  }, [allTickets, isAdmin, devFilter, currentUser]);
+    let list = canFilterOthers ? allTickets : allTickets.filter(t => t.Developer === currentUser?.User);
+    if (canFilterOthers && devFilter) list = list.filter(t => t.Developer === devFilter);
+    if (canFilterOthers && releaseFilter) list = list.filter(t => t.VersionReleaseNo === releaseFilter);
+    return list;
+  }, [allTickets, canFilterOthers, devFilter, releaseFilter, currentUser]);
 
   const hasSchedule = (t: { TicketNo: string; Developer: string }) =>
     developerLogs.some(l => l.TicketNo === t.TicketNo && l.Developer === t.Developer && l.TicketNo !== 'LEAVE' && l.ScheduledStart);
@@ -28,13 +30,19 @@ export function TaskAnalysisPage() {
 
   return (
     <div className="space-y-6">
-      {isAdmin && (
-        <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex items-center gap-3">
+      {canFilterOthers && (
+        <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex flex-wrap items-center gap-3">
           <label className="font-medium text-gray-600 text-sm">Developer:</label>
           <select value={devFilter} onChange={e => setDevFilter(e.target.value)}
             className="border rounded-lg px-3 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-blue-500">
             <option value="">All Developers</option>
             {safeArr(masterData?.developers).map(d => <option key={d}>{d}</option>)}
+          </select>
+          <label className="font-medium text-gray-600 text-sm">Release:</label>
+          <select value={releaseFilter} onChange={e => setReleaseFilter(e.target.value)}
+            className="border rounded-lg px-3 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="">All Releases</option>
+            {safeArr(masterData?.versions).map(v => <option key={v} value={v}>{v}</option>)}
           </select>
         </div>
       )}

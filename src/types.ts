@@ -17,7 +17,12 @@ export interface Ticket {
   TicketType?: string;
   RadarTaskId?: string;
   VersionReleaseNo: string;
+  ReleaseId?: number;
+  ReleaseStatus?: string;
   Developer: string;
+  Tester?: string;
+  TestingStatus?: string;
+  TestingNotes?: string;
   Remarks: string;
   PayType: string;
   Department: string;
@@ -64,6 +69,24 @@ export interface TicketTypeOption {
   name: string;
 }
 
+export type ReleaseStatus = 'Planning' | 'Active' | 'Test Release' | 'Released' | 'Closed';
+
+export interface ReleaseOption {
+  id: number;
+  name: string;
+  status: ReleaseStatus;
+  plannedDevStartDate?: string;
+  plannedDevFreezeDate?: string;
+  plannedMergeReviewStartDate?: string;
+  plannedTestReleaseDate?: string;
+  plannedFinalReleaseDate?: string;
+  actualTestReleaseDate?: string;
+  actualReleaseDate?: string;
+  description?: string;
+  totalTickets?: number;
+  openTickets?: number;
+}
+
 export interface MasterData {
   clients: string[];
   statuses: string[];
@@ -71,7 +94,9 @@ export interface MasterData {
   versions: string[];
   userTypes: string[];
   developers: string[];
+  supportStaff: string[];
   ticketTypes: TicketTypeOption[];
+  releases: ReleaseOption[];
 }
 
 export interface MasterEntry {
@@ -82,7 +107,7 @@ export interface MasterEntry {
   sort_order?: number;
 }
 
-export type MasterType = 'user-types' | 'clients' | 'statuses' | 'cr-types' | 'versions' | 'ticket-types';
+export type MasterType = 'user-types' | 'clients' | 'statuses' | 'cr-types' | 'ticket-types';
 
 export interface AppNotification {
   id: string;
@@ -100,4 +125,5 @@ export type PageType =
   | 'currentTasks' | 'pastTickets' | 'holdTickets' | 'mySchedule' | 'logWork'
   | 'developers' | 'devAssignments' | 'schedule' | 'reports' | 'users' | 'masters'
   | 'leaveReport' | 'taskAnalysis' | 'workloadForecast'
+  | 'releases' | 'testingQueue'
   | 'profile';

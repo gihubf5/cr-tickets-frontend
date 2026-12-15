@@ -9,7 +9,6 @@ const TABS: { type: MasterType; label: string }[] = [
   { type: 'statuses', label: 'Statuses' },
   { type: 'cr-types', label: 'CR Types' },
   { type: 'ticket-types', label: 'Ticket Types' },
-  { type: 'versions', label: 'Version/Release No' },
 ];
 
 function AppSettingsCard() {

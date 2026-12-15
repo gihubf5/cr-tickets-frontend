@@ -19,7 +19,9 @@ import {
 } from './components/AdminPages';
 import { MasterDataPage } from './components/MasterDataPage';
 import { TaskAnalysisPage } from './components/TaskAnalysisPage';
-import type { MasterEntry, MasterType } from './types';
+import { ReleasesPage, ReleaseModal } from './components/ReleasesPage';
+import { TestingQueuePage } from './components/TestingQueuePage';
+import type { MasterEntry, MasterType, ReleaseOption } from './types';
 
 // Global track for unsaved changes intercept
 let unsavedChanges = false;
@@ -717,7 +719,7 @@ function GlobalModals() {
       <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={handleClose} />
       <div className="relative z-10 bg-white rounded-xl shadow-2xl p-6 w-full max-w-lg">
         <div className="flex justify-between items-center mb-4 border-b pb-3">
-          <h2 className="text-xl font-bold capitalize text-gray-800">{activeModal === 'logWork' ? 'Log Work' : activeModal === 'leave' ? 'Apply Leave' : activeModal === 'masterEntry' ? (modalData.entry ? 'Edit Entry' : 'Add Entry') : activeModal === 'setEstHours' ? 'Set Estimated Hours' : activeModal}</h2>
+          <h2 className="text-xl font-bold capitalize text-gray-800">{activeModal === 'logWork' ? 'Log Work' : activeModal === 'leave' ? 'Apply Leave' : activeModal === 'masterEntry' ? (modalData.entry ? 'Edit Entry' : 'Add Entry') : activeModal === 'setEstHours' ? 'Set Estimated Hours' : activeModal === 'release' ? (modalData.release ? 'Edit Release' : 'New Release') : activeModal}</h2>
           <button onClick={handleClose} className="text-gray-400 hover:text-gray-600 transition-colors duration-200 p-1">
             <X size={20} />
           </button>
@@ -731,6 +733,7 @@ function GlobalModals() {
           {activeModal === 'leave' && <LeaveModal existingData={modalData.existingData} />}
           {activeModal === 'setEstHours' && <SetEstHoursModal ticketNo={modalData.ticketNo as string} />}
           {activeModal === 'masterEntry' && <MasterEntryModal type={modalData.type as MasterType} entry={modalData.entry as MasterEntry | undefined} onSaved={modalData.onSaved as (() => void | Promise<void>) | undefined} />}
+          {activeModal === 'release' && <ReleaseModal release={modalData.release as ReleaseOption | undefined} onSaved={modalData.onSaved as (() => void | Promise<void>) | undefined} />}
         </div>
       </div>
     </div>
@@ -786,24 +789,26 @@ function AppRoutes() {
             <Route path="/profile" element={<ProfilePage />} />
             
             {/* Admin-Only Routes */}
-            <Route path="/tickets" element={<ProtectedRoute allowedRoles={['Admin']}><AllTicketsPage /></ProtectedRoute>} />
+            <Route path="/tickets" element={<ProtectedRoute allowedRoles={['Admin', 'Delivery Manager', 'Team Lead', 'Manager']}><AllTicketsPage /></ProtectedRoute>} />
             <Route path="/developers" element={<ProtectedRoute allowedRoles={['Admin']}><DevelopersPage /></ProtectedRoute>} />
             <Route path="/devAssignments" element={<ProtectedRoute allowedRoles={['Admin']}><DeveloperAssignmentsPage /></ProtectedRoute>} />
-            <Route path="/schedule" element={<ProtectedRoute allowedRoles={['Admin']}><SchedulePage /></ProtectedRoute>} />
-            <Route path="/reports" element={<ProtectedRoute allowedRoles={['Admin']}><ReportsPage /></ProtectedRoute>} />
+            <Route path="/schedule" element={<ProtectedRoute allowedRoles={['Admin', 'Team Lead']}><SchedulePage /></ProtectedRoute>} />
+            <Route path="/reports" element={<ProtectedRoute allowedRoles={['Admin', 'Delivery Manager', 'Manager']}><ReportsPage /></ProtectedRoute>} />
             <Route path="/users" element={<ProtectedRoute allowedRoles={['Admin']}><UsersPage /></ProtectedRoute>} />
             <Route path="/masters" element={<ProtectedRoute allowedRoles={['Admin']}><MasterDataPage /></ProtectedRoute>} />
-            <Route path="/workloadForecast" element={<ProtectedRoute allowedRoles={['Admin']}><WorkloadForecastPage /></ProtectedRoute>} />
+            <Route path="/workloadForecast" element={<ProtectedRoute allowedRoles={['Admin', 'Team Lead', 'Manager']}><WorkloadForecastPage /></ProtectedRoute>} />
+            <Route path="/releases" element={<ProtectedRoute allowedRoles={['Admin', 'Delivery Manager']}><ReleasesPage /></ProtectedRoute>} />
+            <Route path="/testingQueue" element={<ProtectedRoute allowedRoles={['Admin', 'Support Staff', 'Manager']}><TestingQueuePage /></ProtectedRoute>} />
 
             {/* HR Routes */}
-            <Route path="/leaveReport" element={<ProtectedRoute allowedRoles={['Admin', 'HR']}><LeaveReportPage /></ProtectedRoute>} />
+            <Route path="/leaveReport" element={<ProtectedRoute allowedRoles={['Admin', 'HR', 'Team Lead', 'Manager']}><LeaveReportPage /></ProtectedRoute>} />
 
             {/* Admin + Developer Routes */}
-            <Route path="/taskAnalysis" element={<ProtectedRoute allowedRoles={['Admin', 'Developer']}><TaskAnalysisPage /></ProtectedRoute>} />
+            <Route path="/taskAnalysis" element={<ProtectedRoute allowedRoles={['Admin', 'Developer', 'Team Lead', 'Manager']}><TaskAnalysisPage /></ProtectedRoute>} />
 
             {/* Support Staff Routes (Allowing Admins fallback access) */}
             <Route path="/myTickets" element={<ProtectedRoute allowedRoles={['Admin', 'Support Staff']}><MyTicketsPage /></ProtectedRoute>} />
-            <Route path="/search" element={<ProtectedRoute allowedRoles={['Admin', 'Support Staff']}><SearchTicketsPage /></ProtectedRoute>} />
+            <Route path="/search" element={<ProtectedRoute allowedRoles={['Admin', 'Support Staff', 'Manager']}><SearchTicketsPage /></ProtectedRoute>} />
 
             {/* Developer Routes (Allowing Admins fallback access) */}
             <Route path="/currentTasks" element={<ProtectedRoute allowedRoles={['Admin', 'Developer']}><CurrentTasksPage /></ProtectedRoute>} />

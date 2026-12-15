@@ -200,7 +200,8 @@ export function SchedulePage() {
 
 /* ========== REPORTS PAGE ========== */
 export function ReportsPage() {
-  const { allTickets, masterData, developerLogs, callApi, refreshData, showToast } = useStore();
+  const { allTickets, masterData, developerLogs, currentUser, callApi, refreshData, showToast } = useStore();
+  const canTriage = currentUser?.UserType === 'Admin' || currentUser?.UserType === 'Team Lead';
   const versions = useMemo(() => {
     const raw = allTickets.map(t => String(t.VersionReleaseNo || '').trim()).filter(Boolean);
     return [...new Set(raw)].sort();
@@ -237,7 +238,7 @@ export function ReportsPage() {
   const [isUpdating, setIsUpdating] = useState(false);
 
   // State for Developer Performance filters
-  const [perfFilterType, setPerfFilterType] = useState<'version' | 'date' | 'all'>('all');
+  const [perfFilterType, setPerfFilterType] = useState<'version' | 'date' | 'all'>('version');
   const [perfVersion, setPerfVersion] = useState('');
   const today = new Date();
   const [perfStartDate, setPerfStartDate] = useState(new Date(today.getFullYear(), today.getMonth(), 1).toISOString().split('T')[0]);
@@ -250,14 +251,14 @@ export function ReportsPage() {
 
     for (const t of updateTargets) {
       const finalDev = editDev === 'UNCHANGED' ? (t.Developer || '') : editDev;
-      const finalVer = editVer === 'UNCHANGED' ? (t.VersionReleaseNo || '') : editVer;
+      const finalReleaseId = editVer === 'UNCHANGED' ? (t.ReleaseId || null) : (editVer ? Number(editVer) : null);
       const finalStatus = editStatus === 'UNCHANGED' ? (t.Status || '') : editStatus;
 
-      const r = await callApi('updateTicket', { ticketNo: t.TicketNo, developer: finalDev, version: finalVer, versionReleaseNo: finalVer, VersionReleaseNo: finalVer, status: finalStatus });
+      const r = await callApi('updateTicket', { ticketNo: t.TicketNo, developer: finalDev, releaseId: finalReleaseId, status: finalStatus });
       if (r.success) {
         successCount++;
-        if (t.Status !== finalStatus || t.Developer !== finalDev || t.VersionReleaseNo !== finalVer) {
-          await callApi('sendEmailNotification', { type: 'ticketUpdated', ticketNo: t.TicketNo, oldStatus: t.Status, newStatus: finalStatus, developer: finalDev, version: finalVer });
+        if (t.Status !== finalStatus || t.Developer !== finalDev || t.ReleaseId !== finalReleaseId) {
+          await callApi('sendEmailNotification', { type: 'ticketUpdated', ticketNo: t.TicketNo, oldStatus: t.Status, newStatus: finalStatus, developer: finalDev });
         }
       }
     }
@@ -517,12 +518,12 @@ export function ReportsPage() {
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
           <h3 className="text-lg font-bold flex items-center gap-2"><Users size={20} className="text-blue-600" /> Developer Performance</h3>
           <div className="flex flex-wrap items-center gap-4 text-sm">
+            <label className="flex items-center gap-2"><input type="radio" name="perfFilter" value="version" checked={perfFilterType === 'version'} onChange={() => setPerfFilterType('version')} className="form-radio text-blue-600" /> By Release</label>
+            <label className="flex items-center gap-2"><input type="radio" name="perfFilter" value="date" checked={perfFilterType === 'date'} onChange={() => setPerfFilterType('date')} className="form-radio text-blue-600" /> By Date (legacy)</label>
             <label className="flex items-center gap-2"><input type="radio" name="perfFilter" value="all" checked={perfFilterType === 'all'} onChange={() => setPerfFilterType('all')} className="form-radio text-blue-600" /> All Time</label>
-            <label className="flex items-center gap-2"><input type="radio" name="perfFilter" value="version" checked={perfFilterType === 'version'} onChange={() => setPerfFilterType('version')} className="form-radio text-blue-600" /> By Version</label>
-            <label className="flex items-center gap-2"><input type="radio" name="perfFilter" value="date" checked={perfFilterType === 'date'} onChange={() => setPerfFilterType('date')} className="form-radio text-blue-600" /> By Date</label>
             {perfFilterType === 'version' && (
               <select value={perfVersion} onChange={e => setPerfVersion(e.target.value)} className="px-3 py-1.5 border rounded-lg bg-gray-50 outline-none text-sm">
-                <option value="">Select Version</option>
+                <option value="">Select Release</option>
                 {versions.map(v => <option key={v}>{v}</option>)}
               </select>
             )}
@@ -789,7 +790,7 @@ export function ReportsPage() {
             >
               Clear Filters
             </button>
-        {selectedTickets.length > 0 && (
+        {canTriage && selectedTickets.length > 0 && (
           <button
             onClick={() => {
               setUpdateTargets(detailedReportData.filter(t => selectedTickets.includes(t.TicketNo)));
@@ -833,7 +834,7 @@ export function ReportsPage() {
                   { key: 'Client', label: 'Client' },
                   { key: 'Description', label: 'Task Description', noSort: true },
                   { key: 'Status', label: 'Status', noSort: true },
-                  { key: 'Action', label: 'Action', noSort: true }
+                  ...(canTriage ? [{ key: 'Action', label: 'Action', noSort: true }] : []),
                 ].map(col => (
                   <th 
                     key={col.key} 
@@ -883,22 +884,24 @@ export function ReportsPage() {
                   <td className="px-4 py-3 text-sm text-gray-600">{t.Client}</td>
                   <td className="px-4 py-3 text-sm text-gray-600 max-w-[300px] truncate" title={t.Description}>{t.Description}</td>
                   <td className="px-4 py-3 text-sm"><StatusBadge status={t.Status} /></td>
-                  <td className="px-4 py-3 text-sm">
-                    <button onClick={() => {
-                      setUpdateTargets([t]);
-                      setEditDev(t.Developer || '');
-                      setEditVer(t.VersionReleaseNo || '');
-                      setEditStatus(t.Status || '');
-                      setUpdateModalOpen(true);
-                    }} className="text-blue-600 hover:text-blue-800 flex items-center gap-1.5 bg-blue-50 hover:bg-blue-100 px-2.5 py-1.5 rounded-lg transition font-medium whitespace-nowrap" title="Quick Update">
-                      <Edit size={14} /> Update
-                    </button>
-                  </td>
+                  {canTriage && (
+                    <td className="px-4 py-3 text-sm">
+                      <button onClick={() => {
+                        setUpdateTargets([t]);
+                        setEditDev(t.Developer || '');
+                        setEditVer(String(t.ReleaseId || ''));
+                        setEditStatus(t.Status || '');
+                        setUpdateModalOpen(true);
+                      }} className="text-blue-600 hover:text-blue-800 flex items-center gap-1.5 bg-blue-50 hover:bg-blue-100 px-2.5 py-1.5 rounded-lg transition font-medium whitespace-nowrap" title="Quick Update">
+                        <Edit size={14} /> Update
+                      </button>
+                    </td>
+                  )}
                 </tr>
               ))}
               {detailedReportData.length === 0 && (
                 <tr>
-                  <td colSpan={10} className="px-4 py-8 text-center text-gray-400">
+                  <td colSpan={canTriage ? 10 : 9} className="px-4 py-8 text-center text-gray-400">
                     {!appliedFilters.isApplied 
                       ? 'Select filters and click "Show Results" to view tickets' 
                       : (!hasAppliedFilters)
@@ -932,11 +935,13 @@ export function ReportsPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Version</label>
+                  <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Release</label>
                   <select value={editVer} onChange={e => setEditVer(e.target.value)} className="w-full px-3 py-2 border rounded-lg bg-gray-50 outline-none focus:ring-2 focus:ring-blue-500">
                     {updateTargets.length > 1 && <option value="UNCHANGED">-- Leave Unchanged --</option>}
-                    <option value="">Unassigned</option>
-                    {safeArr(masterData?.versions).map(v => <option key={v} value={v}>{v}</option>)}
+                    <option value="">No Release</option>
+                    {safeArr(masterData?.releases).filter(r => ['Planning', 'Active'].includes(r.status)).map(r => (
+                      <option key={r.id} value={r.id}>{r.name}</option>
+                    ))}
                   </select>
                 </div>
                 <div>
@@ -994,6 +999,7 @@ export function UsersPage() {
 /* ========== LEAVE REPORT PAGE (HR & Admin) ========== */
 export function LeaveReportPage() {
   const { developerLogs, masterData, currentUser, callApi, refreshData, showToast } = useStore();
+  const canApproveLeave = currentUser?.UserType === 'Admin' || currentUser?.UserType === 'Team Lead';
   const [monthFilter, setMonthFilter] = useState(() => {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
@@ -1094,7 +1100,7 @@ export function LeaveReportPage() {
               <tr>
                 <th className="p-3">Date</th><th className="p-3">Employee</th><th className="p-3">Type</th>
                 <th className="p-3">Category</th><th className="p-3">Reason</th><th className="p-3">Status</th>
-                {currentUser?.UserType === 'Admin' && <th className="p-3 text-right">Actions</th>}
+                {canApproveLeave && <th className="p-3 text-right">Actions</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-50">
@@ -1120,7 +1126,7 @@ export function LeaveReportPage() {
                         {l.Status || 'Pending'}
                       </span>
                     </td>
-                    {currentUser?.UserType === 'Admin' && (
+                    {canApproveLeave && (
                       <td className="p-3 text-right">
                         {l.Status !== 'Approved' && (
                           <button onClick={() => handleApprove(logId)} className="text-emerald-600 bg-emerald-50 hover:bg-emerald-100 px-2 py-1 rounded text-xs font-semibold transition mr-2">Approve</button>
@@ -1133,7 +1139,7 @@ export function LeaveReportPage() {
                   </tr>
                 );
               })}
-              {filteredLeaves.length === 0 && <tr><td colSpan={currentUser?.UserType === 'Admin' ? 7 : 6} className="p-6 text-center text-gray-400">No leaves found for selected filters</td></tr>}
+              {filteredLeaves.length === 0 && <tr><td colSpan={canApproveLeave ? 7 : 6} className="p-6 text-center text-gray-400">No leaves found for selected filters</td></tr>}
             </tbody>
           </table>
         </div>
