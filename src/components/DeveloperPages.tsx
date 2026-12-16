@@ -4,10 +4,12 @@ import { toISODate } from '../utils';
 import type { Ticket } from '../types';
 import { StatusBadge } from './Dashboard';
 import { ContextMenu, type ContextMenuState } from './ContextMenu';
+import { ACTIVE_DEV_STATUSES, PAST_DEV_STATUSES, NEEDS_REWORK_STATUS } from '../statusFlow';
 import {
-  Eye, Clock, Calendar, ChevronLeft, ChevronRight, Building2, GitBranch,
+  Eye, Clock, ChevronLeft, ChevronRight, Building2, GitBranch,
   CalendarPlus, PlusCircle, X, CheckCircle
 } from 'lucide-react';
+import { TicketActions } from './TicketActions';
 
 const MONTH_NAMES = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 const DAY_NAMES = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
@@ -151,11 +153,14 @@ function CalendarView({ developerFilter }: { developerFilter?: string }) {
     switch (ticket.Status) {
       case 'Released': return 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border-emerald-100 border-l-emerald-500';
       case 'Under Testing':
-      case 'Code Review / Merge Queue': return 'bg-purple-50 text-purple-800 hover:bg-purple-100 border-purple-100 border-l-purple-500';
+      case 'Code Review & Merge':
+      case 'Development Completed':
+      case 'Testing Completed': return 'bg-purple-50 text-purple-800 hover:bg-purple-100 border-purple-100 border-l-purple-500';
       case 'Under Development': return 'bg-blue-50 text-blue-800 hover:bg-blue-100 border-blue-100 border-l-blue-500';
-      case 'Approved for Development': return 'bg-amber-50 text-amber-800 hover:bg-amber-100 border-amber-100 border-l-amber-500';
+      case 'Scheduled': return 'bg-amber-50 text-amber-800 hover:bg-amber-100 border-amber-100 border-l-amber-500';
       case 'Hold':
-      case 'Rejected': return 'bg-red-50 text-red-800 hover:bg-red-100 border-red-100 border-l-red-500';
+      case 'Development Testing In Progress':
+      case 'Declined': return 'bg-red-50 text-red-800 hover:bg-red-100 border-red-100 border-l-red-500';
       default: return 'bg-gray-50 text-gray-800 hover:bg-gray-100 border-gray-100 border-l-gray-400';
     }
   };
@@ -500,21 +505,44 @@ function CalendarView({ developerFilter }: { developerFilter?: string }) {
 }
 
 /* ========== CURRENT TASKS ========== */
+const CURRENT_TASK_TABS: { key: string; label: string; statuses: string[] }[] = [
+  { key: 'all', label: 'All Active', statuses: ACTIVE_DEV_STATUSES },
+  { key: 'notEstimated', label: 'Not Estimated', statuses: ['Not Estimated'] },
+  { key: 'notScheduled', label: 'Not Scheduled', statuses: ['Estimated'] },
+  { key: 'inProgress', label: 'In Progress', statuses: ['Scheduled', 'Under Development', 'Hold'] },
+  { key: 'needsRework', label: 'Needs Rework', statuses: [NEEDS_REWORK_STATUS] },
+];
+
 export function CurrentTasksPage() {
   const { allTickets, currentUser, masterData, viewTicket, openModal } = useStore();
   const [versionFilter, setVersionFilter] = useState('');
+  const [tab, setTab] = useState('all');
 
-  const statuses = ['Documentation Pending', 'Approved for Development', 'Under Development'];
+  const myActive = useMemo(() =>
+    allTickets.filter(t => t.Developer === currentUser?.User && ACTIVE_DEV_STATUSES.includes(t.Status as any)),
+    [allTickets, currentUser]);
+
+  const activeTab = CURRENT_TASK_TABS.find(tb => tb.key === tab) || CURRENT_TASK_TABS[0];
   const tickets = useMemo(() =>
-    allTickets.filter(t => t.Developer === currentUser?.User && statuses.includes(t.Status) && (!versionFilter || t.VersionReleaseNo === versionFilter)),
-    [allTickets, currentUser, versionFilter]);
+    myActive.filter(t => activeTab.statuses.includes(t.Status) && (!versionFilter || t.VersionReleaseNo === versionFilter)),
+    [myActive, activeTab, versionFilter]);
 
   return (
     <div className="space-y-4">
-      <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex items-center gap-3">
-        <label className="font-medium text-gray-600 text-sm">Version:</label>
+      <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap gap-1.5">
+          {CURRENT_TASK_TABS.map(tb => {
+            const count = myActive.filter(t => tb.statuses.includes(t.Status)).length;
+            return (
+              <button key={tb.key} onClick={() => setTab(tb.key)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${tab === tb.key ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'} ${tb.key === 'needsRework' && count > 0 ? '!bg-red-100 !text-red-700' : ''}`}>
+                {tb.label} ({count})
+              </button>
+            );
+          })}
+        </div>
         <select value={versionFilter} onChange={e => setVersionFilter(e.target.value)}
-          className="border rounded-lg px-3 py-2 text-sm bg-white outline-none">
+          className="border rounded-lg px-3 py-2 text-sm bg-white outline-none ml-auto">
           <option value="">All Versions</option>
           {safeArr(masterData?.versions).map(v => <option key={v}>{v}</option>)}
         </select>
@@ -527,16 +555,15 @@ export function CurrentTasksPage() {
 /* ========== PAST TICKETS ========== */
 export function PastTicketsPage() {
   const { allTickets, currentUser, viewTicket } = useStore();
-  const statuses = ['Code Review / Merge Queue', 'Under Testing', 'Released'];
-  const tickets = allTickets.filter(t => t.Developer === currentUser?.User && statuses.includes(t.Status));
+  const tickets = allTickets.filter(t => t.Developer === currentUser?.User && PAST_DEV_STATUSES.includes(t.Status as any));
   return <TicketCardList tickets={tickets} viewTicket={viewTicket} openModal={() => {}} />;
 }
 
 /* ========== HOLD TICKETS ========== */
 export function HoldTicketsPage() {
-  const { allTickets, currentUser, viewTicket } = useStore();
+  const { allTickets, currentUser, viewTicket, openModal } = useStore();
   const tickets = allTickets.filter(t => t.Developer === currentUser?.User && t.Status === 'Hold');
-  return <TicketCardList tickets={tickets} viewTicket={viewTicket} openModal={() => {}} />;
+  return <TicketCardList tickets={tickets} viewTicket={viewTicket} openModal={openModal} showActions />;
 }
 
 /* ========== TICKET CARD LIST ========== */
@@ -547,17 +574,8 @@ interface TicketCardListProps {
   showActions?: boolean;
 }
 
-function TicketCardList({ tickets, viewTicket, openModal, showActions }: TicketCardListProps) {
-  const { showToast, developerLogs, currentUser } = useStore();
-
-  const handleSchedClick = (t: Ticket) => {
-    const hasSchedule = developerLogs.some(l => l.TicketNo === t.TicketNo && l.Developer === (currentUser?.User) && l.ScheduledStart);
-    if (!hasSchedule && (!t.EstimatedHours || Number(t.EstimatedHours) <= 0)) {
-      showToast('Set estimated hours before scheduling this ticket', 'error');
-      return;
-    }
-    openModal('schedule', { ticketNo: t.TicketNo, description: t.Description });
-  };
+function TicketCardList({ tickets, viewTicket, showActions }: TicketCardListProps) {
+  const { refreshData } = useStore();
 
   return (
     <div className="bg-white rounded-xl p-4 md:p-6 shadow-sm border border-gray-100">
@@ -575,20 +593,14 @@ function TicketCardList({ tickets, viewTicket, openModal, showActions }: TicketC
                     <span className="flex items-center gap-1"><GitBranch size={12} />{t.VersionReleaseNo || 'N/A'}</span>
                   </div>
                 </div>
-                {showActions ? (
-                  <div className="flex gap-2 w-full md:w-auto">
-                    <button onClick={() => openModal('logWork', { ticketNo: t.TicketNo, description: t.Description })}
-                      className="flex-1 md:flex-none bg-emerald-600 text-white px-3 py-2 rounded-lg hover:bg-emerald-700 text-sm flex items-center justify-center gap-1"><Clock size={14} /> Log</button>
-                    <button onClick={() => handleSchedClick(t)}
-                      className="flex-1 md:flex-none bg-violet-600 text-white px-3 py-2 rounded-lg hover:bg-violet-700 text-sm flex items-center justify-center gap-1"><Calendar size={14} /> Sched</button>
-                    <button onClick={() => viewTicket(t.TicketNo)}
-                      className="flex-1 md:flex-none bg-blue-600 text-white px-3 py-2 rounded-lg hover:bg-blue-700 text-sm flex items-center justify-center gap-1"><Eye size={14} /> View</button>
-                  </div>
-                ) : (
-                  <button onClick={() => viewTicket(t.TicketNo)}
-                    className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 text-sm flex items-center gap-1"><Eye size={14} /> View</button>
-                )}
+                <button onClick={() => viewTicket(t.TicketNo)}
+                  className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 text-sm flex items-center gap-1 shrink-0"><Eye size={14} /> View</button>
               </div>
+              {showActions && (
+                <div className="mt-3 pt-3 border-t border-gray-50">
+                  <TicketActions ticket={t} onChanged={refreshData} />
+                </div>
+              )}
             </div>
           ))}
         </div>
@@ -599,17 +611,14 @@ function TicketCardList({ tickets, viewTicket, openModal, showActions }: TicketC
 
 /* ========== MY SCHEDULE ========== */
 export function MySchedulePage() {
-  const { allTickets, currentUser, openModal, developerLogs, showToast } = useStore();
-  const [menu, setMenu] = useState<ContextMenuState | null>(null);
+  const { allTickets, currentUser, openModal, showToast } = useStore();
 
-  const pendingTickets = useMemo(() => {
-    const scheduledTicketNos = new Set(developerLogs.filter(l => l.ScheduledStart).map(l => l.TicketNo));
-    return allTickets.filter(t =>
-      t.Developer === currentUser?.User &&
-      ['Documentation Pending', 'Approved for Development', 'Under Development'].includes(t.Status) &&
-      !scheduledTicketNos.has(t.TicketNo)
-    );
-  }, [allTickets, currentUser, developerLogs]);
+  // A ticket is "pending" to schedule exactly when it's Estimated - the
+  // system flips it to Scheduled on its first calendar entry, so there's
+  // no separate "has it already got a schedule row" check needed anymore.
+  const pendingTickets = useMemo(() =>
+    allTickets.filter(t => t.Developer === currentUser?.User && t.Status === 'Estimated'),
+    [allTickets, currentUser]);
 
   const handleDragStart = (e: React.DragEvent, t: any) => {
     if (!t.EstimatedHours || Number(t.EstimatedHours) <= 0) {
@@ -625,11 +634,10 @@ export function MySchedulePage() {
       <div className="lg:w-80 shrink-0">
         <div className="bg-white rounded-xl p-4 shadow-sm border border-gray-100 h-[calc(100vh-140px)] flex flex-col">
           <h3 className="font-bold text-gray-800 mb-2">Pending Tasks</h3>
-          <p className="text-xs text-gray-500 mb-4">Drag to calendar to schedule. Right-click to set estimated hours.</p>
+          <p className="text-xs text-gray-500 mb-4">Estimated tickets ready to schedule. Drag to a day on the calendar.</p>
           <div className="flex-1 overflow-y-auto space-y-2 pr-1 scrollbar-thin">
             {pendingTickets.map(t => (
               <div key={t.TicketNo} draggable onDragStart={(e) => handleDragStart(e, t)}
-                onContextMenu={(e) => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY, items: [{ label: 'Set Estimated Hours', onClick: () => openModal('setEstHours', { ticketNo: t.TicketNo }) }] }); }}
                 className={`p-3 bg-gray-50 border border-gray-200 rounded-lg cursor-grab hover:bg-white hover:shadow-sm transition group border-l-4 ${t.CRType === 'Product Tuning' ? 'border-l-purple-400 hover:border-purple-300 hover:border-l-purple-500' : t.CRType === 'Customer Change' ? 'border-l-blue-400 hover:border-blue-300 hover:border-l-blue-500' : 'border-l-gray-300 hover:border-gray-300 hover:border-l-gray-400'}`}>
                 <div className="flex justify-between items-start mb-1 gap-2">
                   <div className="flex items-center gap-2">
@@ -646,11 +654,7 @@ export function MySchedulePage() {
                 </div>
                 <div className="text-xs text-gray-500 truncate">{t.Description}</div>
                 <div className="mt-1.5">
-                  {t.EstimatedHours ? (
-                    <span className="text-[9px] bg-emerald-50 text-emerald-700 border border-emerald-100 px-1.5 py-0.5 rounded font-semibold">Est: {t.EstimatedHours}h</span>
-                  ) : (
-                    <span className="text-[9px] bg-amber-50 text-amber-700 border border-amber-100 px-1.5 py-0.5 rounded font-semibold">Not estimated</span>
-                  )}
+                  <span className="text-[9px] bg-emerald-50 text-emerald-700 border border-emerald-100 px-1.5 py-0.5 rounded font-semibold">Est: {t.EstimatedHours}h</span>
                 </div>
               </div>
             ))}
@@ -658,7 +662,6 @@ export function MySchedulePage() {
           </div>
         </div>
       </div>
-      {menu && <ContextMenu {...menu} onClose={() => setMenu(null)} />}
       <div className="flex-1 min-w-0">
         <div className="flex justify-end mb-4 gap-2">
           <button onClick={() => openModal('leave')}

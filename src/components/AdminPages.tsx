@@ -1,9 +1,9 @@
 import { useState, useMemo, useRef, useEffect } from 'react';
 import { useStore, safeArr } from '../store';
 import { toISODate } from '../utils';
+import { TICKET_STATUSES, ACTIVE_DEV_STATUSES, PAST_DEV_STATUSES } from '../statusFlow';
 import { StatusBadge } from './Dashboard';
 import { CalendarView } from './DeveloperPages';
-import { ContextMenu, type ContextMenuState } from './ContextMenu';
 import {
   Chart as ChartJS, CategoryScale, LinearScale, BarElement,
   ArcElement, Tooltip, Legend,
@@ -21,7 +21,7 @@ export function DevelopersPage() {
 
   const devData = useMemo(() => safeArr(masterData?.developers).map(dev => {
     const devTickets = allTickets.filter(t => t.Developer === dev);
-    const active = devTickets.filter(t => !['Released', 'Rejected'].includes(t.Status)).length;
+    const active = devTickets.filter(t => !['Released', 'Declined'].includes(t.Status)).length;
     const completed = devTickets.filter(t => t.Status === 'Released').length;
     const hrs = developerLogs.filter(l => l.Developer === dev).reduce((s, l) => s + (Number(l.ActualHours) || 0), 0);
     return { name: dev, active, completed, totalHours: hrs };
@@ -51,8 +51,8 @@ export function DeveloperAssignmentsPage() {
   const { masterData, allTickets, viewTicket } = useStore();
   const [devFilter, setDevFilter] = useState('');
   const developers = devFilter ? [devFilter] : safeArr(masterData?.developers);
-  const currentStatuses = ['Documentation Pending', 'Approved for Development', 'Under Development'];
-  const pastStatuses = ['Code Review / Merge Queue', 'Under Testing', 'Released'];
+  const currentStatuses = ACTIVE_DEV_STATUSES;
+  const pastStatuses = PAST_DEV_STATUSES;
 
   return (
     <div className="space-y-4">
@@ -67,8 +67,8 @@ export function DeveloperAssignmentsPage() {
       <div className="space-y-6">
         {developers.map(dev => {
           const devT = allTickets.filter(t => t.Developer === dev);
-          const current = devT.filter(t => currentStatuses.includes(t.Status));
-          const past = devT.filter(t => pastStatuses.includes(t.Status));
+          const current = devT.filter(t => currentStatuses.includes(t.Status as any));
+          const past = devT.filter(t => pastStatuses.includes(t.Status as any));
           return (
             <div key={dev} className="bg-white rounded-xl p-4 md:p-6 shadow-sm border border-gray-100">
               <div className="flex items-center mb-4 border-b border-gray-100 pb-4">
@@ -117,29 +117,20 @@ export function DeveloperAssignmentsPage() {
 
 /* ========== SCHEDULE PAGE (Admin) ========== */
 export function SchedulePage() {
-  const { masterData, allTickets, developerLogs, showToast, openModal } = useStore();
+  const { masterData, allTickets } = useStore();
   const [devFilter, setDevFilter] = useState('');
-  const [menu, setMenu] = useState<ContextMenuState | null>(null);
 
+  // A ticket is pending to schedule exactly when it's Estimated - the
+  // system flips it to Scheduled on its first calendar entry.
   const pendingTickets = useMemo(() => {
-    const scheduledTicketNos = new Set(developerLogs.filter(l => l.ScheduledStart).map(l => l.TicketNo));
-    let list = allTickets.filter(t => 
-      ['Documentation Pending', 'Approved for Development', 'Under Development'].includes(t.Status) &&
-      !scheduledTicketNos.has(t.TicketNo)
-    );
+    let list = allTickets.filter(t => t.Status === 'Estimated');
     if (devFilter) {
-      // Filter to show ONLY tasks assigned to the selected developer
       list = list.filter(t => String(t.Developer || '').trim().toLowerCase() === devFilter.trim().toLowerCase());
     }
     return list;
-  }, [allTickets, devFilter, developerLogs]);
+  }, [allTickets, devFilter]);
 
   const handleDragStart = (e: React.DragEvent, t: any) => {
-    if (!t.EstimatedHours || Number(t.EstimatedHours) <= 0) {
-      e.preventDefault();
-      showToast('Set estimated hours before scheduling this ticket', 'error');
-      return;
-    }
     e.dataTransfer.setData('application/json', JSON.stringify({ type: 'create', payload: t }));
   };
 
@@ -148,11 +139,10 @@ export function SchedulePage() {
       <div className="lg:w-96 shrink-0">
         <div className="bg-white rounded-xl p-4 shadow-sm border border-gray-100 h-[calc(100vh-140px)] flex flex-col">
           <h3 className="font-bold text-gray-800 mb-2">Pending Tasks</h3>
-          <p className="text-xs text-gray-500 mb-4">Drag to calendar to schedule. Right-click to set estimated hours.</p>
+          <p className="text-xs text-gray-500 mb-4">Estimated tickets ready to schedule. Drag to a day on the calendar.</p>
           <div className="flex-1 overflow-y-auto space-y-2 pr-1 scrollbar-thin">
             {pendingTickets.map(t => (
               <div key={t.TicketNo} draggable onDragStart={(e) => handleDragStart(e, t)}
-                onContextMenu={(e) => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY, items: [{ label: 'Set Estimated Hours', onClick: () => openModal('setEstHours', { ticketNo: t.TicketNo }) }] }); }}
                 className={`p-3 bg-gray-50 border border-gray-200 rounded-lg cursor-grab hover:bg-white hover:shadow-sm transition group border-l-4 ${t.CRType === 'Product Tuning' ? 'border-l-purple-400 hover:border-purple-300 hover:border-l-purple-500' : t.CRType === 'Customer Change' ? 'border-l-blue-400 hover:border-blue-300 hover:border-l-blue-500' : 'border-l-gray-300 hover:border-gray-300 hover:border-l-gray-400'}`}>
                 <div className="flex justify-between items-start mb-1 gap-2">
                   <div className="flex items-center gap-2 min-w-0">
@@ -170,11 +160,7 @@ export function SchedulePage() {
                   <span className="text-[9px] bg-indigo-50 text-indigo-700 border border-indigo-100 px-1.5 py-0.5 rounded font-semibold truncate max-w-[130px]" title={t.VersionReleaseNo || 'Unassigned'}>
                     {t.VersionReleaseNo || 'Unassigned'}
                   </span>
-                  {t.EstimatedHours ? (
-                    <span className="text-[9px] bg-emerald-50 text-emerald-700 border border-emerald-100 px-1.5 py-0.5 rounded font-semibold">Est: {t.EstimatedHours}h</span>
-                  ) : (
-                    <span className="text-[9px] bg-amber-50 text-amber-700 border border-amber-100 px-1.5 py-0.5 rounded font-semibold">Not estimated</span>
-                  )}
+                  <span className="text-[9px] bg-emerald-50 text-emerald-700 border border-emerald-100 px-1.5 py-0.5 rounded font-semibold">Est: {t.EstimatedHours}h</span>
                 </div>
               </div>
             ))}
@@ -182,7 +168,6 @@ export function SchedulePage() {
           </div>
         </div>
       </div>
-      {menu && <ContextMenu {...menu} onClose={() => setMenu(null)} />}
       <div className="flex-1 min-w-0">
         <div className="mb-4">
           <select value={devFilter} onChange={e => setDevFilter(e.target.value)}
@@ -234,7 +219,6 @@ export function ReportsPage() {
   
   const [editDev, setEditDev] = useState('');
   const [editVer, setEditVer] = useState('');
-  const [editStatus, setEditStatus] = useState('');
   const [isUpdating, setIsUpdating] = useState(false);
 
   // State for Developer Performance filters
@@ -246,21 +230,19 @@ export function ReportsPage() {
 
   const handleUpdateTicket = async () => {
     if (updateTargets.length === 0) return;
+    if (!editVer) { showToast('Please select a release to tag', 'error'); return; }
     setIsUpdating(true);
     let successCount = 0;
 
     for (const t of updateTargets) {
-      const finalDev = editDev === 'UNCHANGED' ? (t.Developer || '') : editDev;
-      const finalReleaseId = editVer === 'UNCHANGED' ? (t.ReleaseId || null) : (editVer ? Number(editVer) : null);
-      const finalStatus = editStatus === 'UNCHANGED' ? (t.Status || '') : editStatus;
-
-      const r = await callApi('updateTicket', { ticketNo: t.TicketNo, developer: finalDev, releaseId: finalReleaseId, status: finalStatus });
-      if (r.success) {
-        successCount++;
-        if (t.Status !== finalStatus || t.Developer !== finalDev || t.ReleaseId !== finalReleaseId) {
-          await callApi('sendEmailNotification', { type: 'ticketUpdated', ticketNo: t.TicketNo, oldStatus: t.Status, newStatus: finalStatus, developer: finalDev });
-        }
+      if (t.Status !== 'Unassigned') continue;
+      const tagRes = await callApi('tagRelease', { ticketNo: t.TicketNo, releaseId: Number(editVer) });
+      if (!tagRes.success) continue;
+      if (editDev) {
+        await callApi('assignDeveloper', { ticketNo: t.TicketNo, developer: editDev });
       }
+      successCount++;
+      await callApi('sendEmailNotification', { type: 'ticketUpdated', ticketNo: t.TicketNo, oldStatus: 'Unassigned', newStatus: editDev ? 'Not Estimated' : 'Version Tagged', developer: editDev });
     }
 
     if (successCount > 0) {
@@ -755,7 +737,7 @@ export function ReportsPage() {
             </div>
             {showStatusDropdown && (
               <div className="absolute z-10 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-60 overflow-y-auto">
-                {safeArr(masterData?.statuses).map(s => (
+                {TICKET_STATUSES.map(s => (
                   <label key={s} className="flex items-center px-4 py-2 hover:bg-gray-50 cursor-pointer text-sm">
                     <input type="checkbox" checked={reportStatus.includes(s)} onChange={() => toggleStatus(s)}
                       className="mr-2 rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer" />
@@ -790,16 +772,16 @@ export function ReportsPage() {
             >
               Clear Filters
             </button>
-        {canTriage && selectedTickets.length > 0 && (
+        {canTriage && detailedReportData.some(t => selectedTickets.includes(t.TicketNo) && t.Status === 'Unassigned') && (
           <button
             onClick={() => {
-              setUpdateTargets(detailedReportData.filter(t => selectedTickets.includes(t.TicketNo)));
-              setEditDev('UNCHANGED'); setEditVer('UNCHANGED'); setEditStatus('UNCHANGED');
+              setUpdateTargets(detailedReportData.filter(t => selectedTickets.includes(t.TicketNo) && t.Status === 'Unassigned'));
+              setEditDev(''); setEditVer('');
               setUpdateModalOpen(true);
             }}
             className="px-4 py-2 text-sm font-medium text-white bg-violet-600 hover:bg-violet-700 rounded-lg transition shadow-sm flex items-center gap-1.5"
           >
-            <Edit size={16} /> Bulk Update ({selectedTickets.length})
+            <Edit size={16} /> Tag to Release ({detailedReportData.filter(t => selectedTickets.includes(t.TicketNo) && t.Status === 'Unassigned').length})
             </button>
         )}
         <button
@@ -886,15 +868,15 @@ export function ReportsPage() {
                   <td className="px-4 py-3 text-sm"><StatusBadge status={t.Status} /></td>
                   {canTriage && (
                     <td className="px-4 py-3 text-sm">
-                      <button onClick={() => {
-                        setUpdateTargets([t]);
-                        setEditDev(t.Developer || '');
-                        setEditVer(String(t.ReleaseId || ''));
-                        setEditStatus(t.Status || '');
-                        setUpdateModalOpen(true);
-                      }} className="text-blue-600 hover:text-blue-800 flex items-center gap-1.5 bg-blue-50 hover:bg-blue-100 px-2.5 py-1.5 rounded-lg transition font-medium whitespace-nowrap" title="Quick Update">
-                        <Edit size={14} /> Update
-                      </button>
+                      {t.Status === 'Unassigned' ? (
+                        <button onClick={() => {
+                          setUpdateTargets([t]);
+                          setEditDev(''); setEditVer('');
+                          setUpdateModalOpen(true);
+                        }} className="text-blue-600 hover:text-blue-800 flex items-center gap-1.5 bg-blue-50 hover:bg-blue-100 px-2.5 py-1.5 rounded-lg transition font-medium whitespace-nowrap" title="Tag to Release">
+                          <Edit size={14} /> Tag to Release
+                        </button>
+                      ) : <span className="text-gray-400 text-xs italic">Use ticket detail page</span>}
                     </td>
                   )}
                 </tr>
@@ -921,34 +903,26 @@ export function ReportsPage() {
             <div className="relative z-10 bg-white rounded-xl shadow-2xl p-6 w-full max-w-md animate-fade-in">
               <div className="flex justify-between items-center mb-4 border-b pb-3">
                 <h2 className="text-lg font-bold text-gray-800">
-                  {updateTargets.length > 1 ? `Update ${updateTargets.length} Tickets` : `Update ${updateTargets[0]?.TicketNo}`}
+                  {updateTargets.length > 1 ? `Tag ${updateTargets.length} Tickets to Release` : `Tag ${updateTargets[0]?.TicketNo} to Release`}
                 </h2>
                 <button onClick={() => setUpdateModalOpen(false)} className="text-gray-400 hover:text-gray-600 transition p-1"><X size={20} /></button>
               </div>
+              <p className="text-xs text-gray-500 -mt-2 mb-4">Only Unassigned tickets can be tagged here. Later pipeline stages are managed from each ticket's detail page.</p>
               <div className="space-y-4 text-sm">
-                <div>
-                  <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Developer</label>
-                  <select value={editDev} onChange={e => setEditDev(e.target.value)} className="w-full px-3 py-2 border rounded-lg bg-gray-50 outline-none focus:ring-2 focus:ring-blue-500">
-                    {updateTargets.length > 1 && <option value="UNCHANGED">-- Leave Unchanged --</option>}
-                    <option value="">Unassigned</option>
-                    {safeArr(masterData?.developers).map(d => <option key={d} value={d}>{d}</option>)}
-                  </select>
-                </div>
                 <div>
                   <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Release</label>
                   <select value={editVer} onChange={e => setEditVer(e.target.value)} className="w-full px-3 py-2 border rounded-lg bg-gray-50 outline-none focus:ring-2 focus:ring-blue-500">
-                    {updateTargets.length > 1 && <option value="UNCHANGED">-- Leave Unchanged --</option>}
-                    <option value="">No Release</option>
-                    {safeArr(masterData?.releases).filter(r => ['Planning', 'Active'].includes(r.status)).map(r => (
-                      <option key={r.id} value={r.id}>{r.name}</option>
+                    <option value="">-- Select Release --</option>
+                    {safeArr(masterData?.releases).filter(r => ['Planning', 'Active'].includes(r.status) && (!r.plannedDevFreezeDate || r.plannedDevFreezeDate >= toISODate(new Date()))).map(r => (
+                      <option key={r.id} value={r.id}>{r.name} ({r.releaseType})</option>
                     ))}
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Status</label>
-                  <select value={editStatus} onChange={e => setEditStatus(e.target.value)} className="w-full px-3 py-2 border rounded-lg bg-gray-50 outline-none focus:ring-2 focus:ring-blue-500">
-                    {updateTargets.length > 1 && <option value="UNCHANGED">-- Leave Unchanged --</option>}
-                    {safeArr(masterData?.statuses).map(s => <option key={s} value={s}>{s}</option>)}
+                  <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Developer (optional)</label>
+                  <select value={editDev} onChange={e => setEditDev(e.target.value)} className="w-full px-3 py-2 border rounded-lg bg-gray-50 outline-none focus:ring-2 focus:ring-blue-500">
+                    <option value="">Leave Unassigned</option>
+                    {safeArr(masterData?.developers).map(d => <option key={d} value={d}>{d}</option>)}
                   </select>
                 </div>
               </div>
@@ -1149,98 +1123,153 @@ export function LeaveReportPage() {
 }
 
 /* ========== WORKLOAD FORECASTING (Admin only) ========== */
+const CONSUMED_STATUSES = ['Scheduled', 'Under Development', 'Hold', 'Development Testing In Progress', 'Code Review & Merge', 'Development Completed', 'Under Testing', 'Testing Completed'];
+
 export function WorkloadForecastPage() {
-  const { developerLogs, masterData } = useStore();
-  const [monthFilter, setMonthFilter] = useState(() => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-  });
+  const { masterData, currentUser, callApi, showToast, appSettings } = useStore();
+  const canEditEffort = currentUser?.UserType === 'Admin' || currentUser?.UserType === 'Team Lead';
+
+  const activeReleases = useMemo(() => safeArr(masterData?.releases).filter(r => ['Planning', 'Active'].includes(r.status)), [masterData]);
+
+  const [releaseId, setReleaseId] = useState<string>('');
+  useEffect(() => {
+    if (!releaseId && activeReleases.length > 0) {
+      const firstActive = activeReleases.find(r => r.status === 'Active') || activeReleases[0];
+      setReleaseId(String(firstActive.id));
+    }
+  }, [activeReleases, releaseId]);
+
+  const [detail, setDetail] = useState<{ release: any; tickets: any[]; effort: { Developer: string; AvailableDays: number }[] } | null>(null);
+  const [otherDetails, setOtherDetails] = useState<Record<string, { release: any; tickets: any[] }>>({});
+  const [loading, setLoading] = useState(false);
+  const [effortDrafts, setEffortDrafts] = useState<Record<string, string>>({});
+  const [savingEffort, setSavingEffort] = useState(false);
+
+  const loadDetail = async (id: string) => {
+    if (!id) return;
+    setLoading(true);
+    const r = await callApi('getRelease', { id });
+    if (r.success) {
+      setDetail(r);
+      const drafts: Record<string, string> = {};
+      safeArr(masterData?.developers).forEach(dev => {
+        const row = r.effort.find((e: any) => e.Developer === dev);
+        drafts[dev] = String(row?.AvailableDays ?? 0);
+      });
+      setEffortDrafts(drafts);
+    }
+
+    const others = activeReleases.filter(r2 => String(r2.id) !== String(id));
+    const otherResults: Record<string, { release: any; tickets: any[] }> = {};
+    await Promise.all(others.map(async r2 => {
+      const rr = await callApi('getRelease', { id: r2.id });
+      if (rr.success) otherResults[String(r2.id)] = { release: rr.release, tickets: rr.tickets };
+    }));
+    setOtherDetails(otherResults);
+    setLoading(false);
+  };
+
+  useEffect(() => { if (releaseId) loadDetail(releaseId); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [releaseId]);
+
+  const hoursPerDay = Number(appSettings?.work_hours_per_day) || 8;
 
   const forecast = useMemo(() => {
-    const [year, month] = monthFilter.split('-').map(Number);
-    const daysInMonth = new Date(year, month, 0).getDate();
-    const monthDates = Array.from({ length: daysInMonth }, (_, i) => new Date(year, month - 1, i + 1));
-    const workingDays = monthDates.filter(d => d.getDay() !== 0); // Mon-Sat
-    const monthStart = toISODate(monthDates[0]);
-    const monthEnd = toISODate(monthDates[daysInMonth - 1]);
-
+    if (!detail) return [];
     return safeArr(masterData?.developers).map(dev => {
-      const approvedLeaves = developerLogs.filter(l => l.TicketNo === 'LEAVE' && l.Status === 'Approved' && l.Developer === dev);
-      const leaveDaysInMonth = workingDays.filter(d => {
-        const ds = toISODate(d);
-        return approvedLeaves.some(l => {
-          const s = l.ScheduledStart?.split('T')[0] || '';
-          const e = l.ScheduledEnd?.split('T')[0] || s;
-          return ds >= s && ds <= e;
-        });
-      }).length;
-      const daysAvailable = workingDays.length - leaveDaysInMonth;
+      const devTickets = detail.tickets.filter(t => t.Developer === dev);
+      const availableDays = Number(effortDrafts[dev] ?? 0);
+      const notEstimatedCount = devTickets.filter(t => t.Status === 'Not Estimated').length;
+      const neededHours = devTickets.filter(t => t.Status === 'Estimated').reduce((s, t) => s + (Number(t.EstimatedHours) || 0), 0);
+      const scheduledHours = devTickets.filter(t => CONSUMED_STATUSES.includes(t.Status)).reduce((s, t) => s + (Number(t.EstimatedHours) || 0), 0);
+      const scheduledDays = parseFloat((scheduledHours / hoursPerDay).toFixed(1));
+      const neededDays = parseFloat((neededHours / hoursPerDay).toFixed(1));
+      const freeOrCrossedDays = parseFloat((availableDays - scheduledDays).toFixed(1));
 
-      const totalEstHoursInMonth = developerLogs
-        .filter(l => l.Developer === dev && l.TicketNo !== 'LEAVE' && l.ScheduledStart && l.ScheduledEnd)
-        .reduce((sum, l) => {
-          const s = l.ScheduledStart!.split('T')[0];
-          const e = l.ScheduledEnd!.split('T')[0];
-          if (e < monthStart || s > monthEnd) return sum;
-          const est = Number(l.EstimatedHours) || Number((l as any).EstHours) || 0;
-          const segSpanDays = Math.round((new Date(e).getTime() - new Date(s).getTime()) / 86400000) + 1;
-          const clippedStart = s < monthStart ? monthStart : s;
-          const clippedEnd = e > monthEnd ? monthEnd : e;
-          const clippedDays = Math.round((new Date(clippedEnd).getTime() - new Date(clippedStart).getTime()) / 86400000) + 1;
-          return sum + est * (clippedDays / segSpanDays);
-        }, 0);
-      const daysScheduled = parseFloat((totalEstHoursInMonth / 8).toFixed(1));
+      const otherCommitments = Object.entries(otherDetails).map(([, o]) => {
+        const hrs = o.tickets.filter(t => t.Developer === dev && CONSUMED_STATUSES.includes(t.Status)).reduce((s, t) => s + (Number(t.EstimatedHours) || 0), 0);
+        return { name: o.release.name, days: parseFloat((hrs / hoursPerDay).toFixed(1)) };
+      }).filter(c => c.days > 0);
 
-      return { dev, daysAvailable, daysScheduled, overbooked: daysScheduled > daysAvailable };
+      return { dev, availableDays, notEstimatedCount, neededDays, scheduledDays, freeOrCrossedDays, otherCommitments };
     });
-  }, [developerLogs, masterData, monthFilter]);
+  }, [detail, masterData, effortDrafts, hoursPerDay, otherDetails]);
 
-  const totals = useMemo(() => forecast.reduce((acc, f) => ({
-    daysAvailable: acc.daysAvailable + f.daysAvailable,
-    daysScheduled: parseFloat((acc.daysScheduled + f.daysScheduled).toFixed(1)),
-  }), { daysAvailable: 0, daysScheduled: 0 }), [forecast]);
+  const saveEffort = async () => {
+    setSavingEffort(true);
+    const entries = safeArr(masterData?.developers).map(dev => ({ developer: dev, availableDays: Number(effortDrafts[dev]) || 0 }));
+    const r = await callApi('updateReleaseEffort', { id: releaseId, entries });
+    if (r.success) showToast('Effort days saved.');
+    else showToast(r.error || 'Failed to save effort days', 'error');
+    setSavingEffort(false);
+  };
 
   return (
     <div className="space-y-6">
       <div className="bg-white rounded-xl p-4 md:p-6 shadow-sm border border-gray-100">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
           <h3 className="text-lg font-bold text-gray-800">Workload Forecast</h3>
-          <input type="month" value={monthFilter} onChange={e => setMonthFilter(e.target.value)} className="px-3 py-2 border rounded-lg outline-none focus:ring-2 focus:ring-blue-500" />
+          <select value={releaseId} onChange={e => setReleaseId(e.target.value)} className="px-3 py-2 border rounded-lg outline-none focus:ring-2 focus:ring-blue-500">
+            {activeReleases.length === 0 && <option value="">No active releases</option>}
+            {activeReleases.map(r => <option key={r.id} value={r.id}>{r.name} ({r.releaseType})</option>)}
+          </select>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[600px] text-left">
-            <thead className="bg-gray-50 border-b border-gray-100 text-xs text-gray-500 uppercase font-semibold">
-              <tr>
-                <th className="p-3">Developer</th><th className="p-3">Days Available</th><th className="p-3">Days Scheduled</th><th className="p-3">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-50">
-              {forecast.map(f => (
-                <tr key={f.dev} className="hover:bg-gray-50/50">
-                  <td className="p-3 text-sm font-bold text-blue-600">{f.dev}</td>
-                  <td className="p-3 text-sm font-medium">{f.daysAvailable}</td>
-                  <td className={`p-3 text-sm font-medium ${f.overbooked ? 'text-red-600 font-bold' : ''}`}>{f.daysScheduled}</td>
-                  <td className="p-3 text-sm">
-                    <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${f.overbooked ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700'}`}>
-                      {f.overbooked ? 'Overbooked' : 'On Track'}
-                    </span>
-                  </td>
+
+        {loading && <p className="text-sm text-gray-400">Loading...</p>}
+
+        {!loading && detail && (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[800px] text-left">
+              <thead className="bg-gray-50 border-b border-gray-100 text-xs text-gray-500 uppercase font-semibold">
+                <tr>
+                  <th className="p-3">Developer</th>
+                  <th className="p-3">Available Days</th>
+                  <th className="p-3">Scheduled Days</th>
+                  <th className="p-3">Not Estimated</th>
+                  <th className="p-3">Needed Days (Estimated, not scheduled)</th>
+                  <th className="p-3">Free / Crossed</th>
                 </tr>
-              ))}
-              {forecast.length === 0 && <tr><td colSpan={4} className="p-6 text-center text-gray-400">No developers found</td></tr>}
-            </tbody>
-            {forecast.length > 0 && (
-              <tfoot>
-                <tr className="border-t border-gray-200 font-bold text-sm">
-                  <td className="p-3">Total</td>
-                  <td className="p-3">{totals.daysAvailable}</td>
-                  <td className={`p-3 ${totals.daysScheduled > totals.daysAvailable ? 'text-red-600' : ''}`}>{totals.daysScheduled}</td>
-                  <td className="p-3"></td>
-                </tr>
-              </tfoot>
-            )}
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-gray-50">
+                {forecast.map(f => (
+                  <tr key={f.dev} className="hover:bg-gray-50/50 align-top">
+                    <td className="p-3 text-sm font-bold text-blue-600">{f.dev}</td>
+                    <td className="p-3 text-sm">
+                      {canEditEffort ? (
+                        <input type="number" min={0} step={0.5} value={effortDrafts[f.dev] ?? ''}
+                          onChange={e => setEffortDrafts(prev => ({ ...prev, [f.dev]: e.target.value }))}
+                          className="w-20 px-2 py-1 border rounded-lg bg-gray-50 outline-none focus:ring-2 focus:ring-blue-500" />
+                      ) : f.availableDays}
+                    </td>
+                    <td className="p-3 text-sm font-medium">{f.scheduledDays}</td>
+                    <td className="p-3 text-sm">{f.notEstimatedCount}</td>
+                    <td className="p-3 text-sm">{f.neededDays}</td>
+                    <td className={`p-3 text-sm font-bold ${f.freeOrCrossedDays < 0 ? 'text-red-600' : 'text-emerald-600'}`}>
+                      {f.freeOrCrossedDays}
+                      {f.otherCommitments.length > 0 && (
+                        <div className="mt-1 text-[11px] font-normal text-gray-400 normal-case">
+                          {f.otherCommitments.map(c => `Also ${c.days}d on ${c.name}`).join(' · ')}
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+                {forecast.length === 0 && <tr><td colSpan={6} className="p-6 text-center text-gray-400">No developers found</td></tr>}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {!loading && canEditEffort && detail && (
+          <div className="mt-4 pt-4 border-t border-gray-100">
+            <button onClick={saveEffort} disabled={savingEffort} className="px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition shadow-sm disabled:opacity-50">
+              {savingEffort ? 'Saving...' : 'Save Available Effort Days'}
+            </button>
+          </div>
+        )}
+
+        {!loading && !detail && activeReleases.length === 0 && (
+          <p className="text-sm text-gray-400">No Planning/Active release to forecast against.</p>
+        )}
       </div>
     </div>
   );

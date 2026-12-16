@@ -111,18 +111,41 @@ const routes: Record<string, (data: ApiPayload) => Promise<any>> = {
     method: 'PUT',
     body: JSON.stringify(data),
   }),
-  updateTesting: data => request(`/api/tickets/${encodeURIComponent(data.ticketNo)}/testing`, {
-    method: 'PUT',
-    body: JSON.stringify({ testingStatus: data.testingStatus, testingNotes: data.testingNotes }),
+  getTicketTestCases: data => request(`/api/tickets/${encodeURIComponent(data.ticketNo)}/test-cases`),
+  getTicketActivity: data => request(`/api/tickets/${encodeURIComponent(data.ticketNo)}/activity`),
+
+  tagRelease: data => request(`/api/tickets/${encodeURIComponent(data.ticketNo)}/release`, {
+    method: 'PUT', body: JSON.stringify({ releaseId: data.releaseId }),
   }),
-  approveTicketRelease: data => request(`/api/tickets/${encodeURIComponent(data.ticketNo)}/approve-release`, { method: 'POST' }),
-  sendTicketBack: data => request(`/api/tickets/${encodeURIComponent(data.ticketNo)}/send-back`, { method: 'POST' }),
+  declineTicket: data => request(`/api/tickets/${encodeURIComponent(data.ticketNo)}/decline`, {
+    method: 'POST', body: JSON.stringify({ reason: data.reason }),
+  }),
+  assignDeveloper: data => request(`/api/tickets/${encodeURIComponent(data.ticketNo)}/developer`, {
+    method: 'PUT', body: JSON.stringify({ developer: data.developer }),
+  }),
+  setEstimate: data => request(`/api/tickets/${encodeURIComponent(data.ticketNo)}/estimate`, {
+    method: 'PUT', body: JSON.stringify({ estimatedHours: data.estimatedHours }),
+  }),
+  holdTicket: data => request(`/api/tickets/${encodeURIComponent(data.ticketNo)}/hold`, {
+    method: 'POST', body: JSON.stringify({ note: data.note }),
+  }),
+  resumeTicket: data => request(`/api/tickets/${encodeURIComponent(data.ticketNo)}/resume`, { method: 'POST' }),
+  markDevComplete: data => request(`/api/tickets/${encodeURIComponent(data.ticketNo)}/dev-complete`, { method: 'POST' }),
+  markCodeMerged: data => request(`/api/tickets/${encodeURIComponent(data.ticketNo)}/code-merged`, { method: 'POST' }),
+  assignTester: data => request(`/api/tickets/${encodeURIComponent(data.ticketNo)}/tester`, {
+    method: 'PUT', body: JSON.stringify({ tester: data.tester }),
+  }),
+  submitTestResult: data => request(`/api/tickets/${encodeURIComponent(data.ticketNo)}/test-result`, {
+    method: 'POST',
+    body: JSON.stringify({ testCases: data.testCases, overallResult: data.overallResult, remarks: data.remarks }),
+  }),
 
   getReleases: () => request('/api/releases'),
   getRelease: data => request(`/api/releases/${data.id}`),
   createRelease: data => request('/api/releases', { method: 'POST', body: JSON.stringify(data) }),
   updateRelease: data => request(`/api/releases/${data.id}`, { method: 'PUT', body: JSON.stringify(data) }),
   updateReleaseStatus: data => request(`/api/releases/${data.id}/status`, { method: 'PUT', body: JSON.stringify(data) }),
+  updateReleaseEffort: data => request(`/api/releases/${data.id}/effort`, { method: 'PUT', body: JSON.stringify({ entries: data.entries }) }),
   deleteRelease: data => request(`/api/releases/${data.id}`, { method: 'DELETE' }),
 
   getDeveloperLogs: () => request('/api/dev-logs'),

@@ -1,9 +1,10 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useEffect } from 'react';
 import { useStore, safeArr } from '../store';
 import { getStatusColor } from '../utils';
+import { ACTIVE_DEV_STATUSES, PAST_DEV_STATUSES, NEEDS_REWORK_STATUS } from '../statusFlow';
 import {
   Ticket as TicketIcon, AlertCircle, Code, CheckCircle, Clock,
-  Building2, GitBranch, Eye, Calendar, PlusCircle,
+  Building2, GitBranch, Eye, Calendar, PlusCircle, AlertTriangle, Rocket,
 } from 'lucide-react';
 import {
   Chart as ChartJS, CategoryScale, LinearScale, BarElement,
@@ -14,7 +15,31 @@ import { Doughnut, Bar } from 'react-chartjs-2';
 ChartJS.register(CategoryScale, LinearScale, BarElement, ArcElement, Tooltip, Legend);
 
 const CHART_COLORS = ['#eab308', '#f97316', '#3b82f6', '#8b5cf6', '#06b6d4', '#ec4899', '#14b8a6', '#22c55e', '#ef4444', '#6b7280', '#0ea5e9', '#84cc16'];
-const PENDING_STATUSES = ['Documentation Pending', 'Approved for Development', 'Under Development'];
+
+/* ========== NEEDS REWORK BANNER (system-wide; used by Developer/Team Lead/Manager/Delivery Manager) ========== */
+function NeedsReworkBanner({ tickets, showDeveloper = true }: { tickets: { TicketNo: string; Description: string; Developer: string }[]; showDeveloper?: boolean }) {
+  const { viewTicket } = useStore();
+  if (tickets.length === 0) return null;
+  return (
+    <div className="bg-red-50 border border-red-200 rounded-xl p-4">
+      <h3 className="font-bold text-red-800 text-sm mb-3 flex items-center gap-2">
+        <AlertTriangle size={16} /> PRIORITY - Needs Rework ({tickets.length})
+      </h3>
+      <div className="space-y-2">
+        {tickets.map(t => (
+          <div key={t.TicketNo} onClick={() => viewTicket(t.TicketNo)}
+            className="flex items-center justify-between bg-white/70 p-2.5 rounded-lg text-sm cursor-pointer hover:bg-white transition">
+            <div className="min-w-0">
+              <span className="font-bold text-red-900">{t.TicketNo}</span>
+              {showDeveloper && t.Developer && <span className="ml-2 text-xs text-red-700">({t.Developer})</span>}
+              <p className="text-xs text-red-700/80 truncate">{t.Description}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 function PendingTicketsCard({ rows }: { rows: { dev: string; pending: number; noEstimate: number }[] }) {
   return (
@@ -49,7 +74,7 @@ function AdminDashboard() {
 
   const stats = useMemo(() => ({
     total: allTickets.length,
-    newReq: allTickets.filter(t => t.Status === 'New Request').length,
+    unassigned: allTickets.filter(t => t.Status === 'Unassigned').length,
     inDev: allTickets.filter(t => t.Status === 'Under Development').length,
     released: allTickets.filter(t => t.Status === 'Released').length,
   }), [allTickets]);
@@ -74,11 +99,13 @@ function AdminDashboard() {
 
   const pendingByDeveloper = useMemo(() => {
     return safeArr(masterData?.developers).map(dev => {
-      const pending = allTickets.filter(t => t.Developer === dev && PENDING_STATUSES.includes(t.Status));
-      const noEstimate = pending.filter(t => !t.EstimatedHours || Number(t.EstimatedHours) <= 0);
+      const pending = allTickets.filter(t => t.Developer === dev && ACTIVE_DEV_STATUSES.includes(t.Status as any));
+      const noEstimate = pending.filter(t => t.Status === 'Not Estimated');
       return { dev, pending: pending.length, noEstimate: noEstimate.length };
     }).filter(d => d.pending > 0);
   }, [allTickets, masterData]);
+
+  const needsRework = useMemo(() => allTickets.filter(t => t.Status === NEEDS_REWORK_STATUS), [allTickets]);
 
   return (
     <div className="space-y-6">
@@ -86,7 +113,7 @@ function AdminDashboard() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
           { label: 'Total Tickets', value: stats.total, color: 'text-blue-600', bg: 'bg-blue-50', icon: <TicketIcon className="text-blue-600" size={20} /> },
-          { label: 'New Requests', value: stats.newReq, color: 'text-yellow-600', bg: 'bg-yellow-50', icon: <AlertCircle className="text-yellow-600" size={20} /> },
+          { label: 'Unassigned', value: stats.unassigned, color: 'text-yellow-600', bg: 'bg-yellow-50', icon: <AlertCircle className="text-yellow-600" size={20} /> },
           { label: 'In Development', value: stats.inDev, color: 'text-purple-600', bg: 'bg-purple-50', icon: <Code className="text-purple-600" size={20} /> },
           { label: 'Released', value: stats.released, color: 'text-emerald-600', bg: 'bg-emerald-50', icon: <CheckCircle className="text-emerald-600" size={20} /> },
         ].map((s, i) => (
@@ -102,6 +129,7 @@ function AdminDashboard() {
         ))}
       </div>
 
+      <NeedsReworkBanner tickets={needsRework} />
       <PendingTicketsCard rows={pendingByDeveloper} />
 
       {/* Charts */}
@@ -175,21 +203,27 @@ function SupportDashboard() {
     allTickets.filter(t => t.User === currentUser?.User).sort((a, b) => new Date(b.DateTime).getTime() - new Date(a.DateTime).getTime()),
     [allTickets, currentUser]);
 
+  const IN_PROGRESS_STATUSES = ['Version Tagged', 'Not Estimated', 'Estimated', 'Scheduled', 'Under Development'];
+  const BLOCKED_STATUSES = ['Hold', 'Development Testing In Progress'];
+  const COMPLETED_STATUSES = ['Code Review & Merge', 'Development Completed', 'Under Testing', 'Testing Completed', 'Released'];
+
   const stats = useMemo(() => ({
     total: myTickets.length,
-    newT: myTickets.filter(t => t.Status === 'New Request').length,
-    inProg: myTickets.filter(t => ['Documentation Pending', 'Approved for Development', 'Under Development'].includes(t.Status)).length,
-    pending: myTickets.filter(t => ['Internal Review Pending', 'Client Discussion Pending', 'Hold'].includes(t.Status)).length,
-    completed: myTickets.filter(t => ['Under Testing', 'Released', 'Rejected'].includes(t.Status)).length,
+    newT: myTickets.filter(t => t.Status === 'Unassigned').length,
+    inProg: myTickets.filter(t => IN_PROGRESS_STATUSES.includes(t.Status)).length,
+    pending: myTickets.filter(t => BLOCKED_STATUSES.includes(t.Status)).length,
+    completed: myTickets.filter(t => COMPLETED_STATUSES.includes(t.Status)).length,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [myTickets]);
 
   const filtered = useMemo(() => {
     let list = myTickets;
-    if (filter === 'New') list = myTickets.filter(t => t.Status === 'New Request');
-    else if (filter === 'InProgress') list = myTickets.filter(t => ['Documentation Pending', 'Approved for Development', 'Under Development'].includes(t.Status));
-    else if (filter === 'Pending') list = myTickets.filter(t => ['Internal Review Pending', 'Client Discussion Pending', 'Hold'].includes(t.Status));
-    else if (filter === 'Completed') list = myTickets.filter(t => ['Under Testing', 'Released', 'Rejected'].includes(t.Status));
+    if (filter === 'New') list = myTickets.filter(t => t.Status === 'Unassigned');
+    else if (filter === 'InProgress') list = myTickets.filter(t => IN_PROGRESS_STATUSES.includes(t.Status));
+    else if (filter === 'Pending') list = myTickets.filter(t => BLOCKED_STATUSES.includes(t.Status));
+    else if (filter === 'Completed') list = myTickets.filter(t => COMPLETED_STATUSES.includes(t.Status));
     return list.slice(0, 15);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [myTickets, filter]);
 
   const statCards = [
@@ -259,45 +293,34 @@ function SupportDashboard() {
 
 /* ========== DEVELOPER DASHBOARD ========== */
 function DeveloperDashboard() {
-  const { allTickets, developerLogs, currentUser, viewTicket, openModal, showToast } = useStore();
+  const { allTickets, developerLogs, currentUser, viewTicket, openModal } = useStore();
 
   const myAssigned = useMemo(() => allTickets.filter(t => t.Developer === currentUser?.User), [allTickets, currentUser]);
   const myLogs = useMemo(() => developerLogs.filter(l => l.Developer === currentUser?.User), [developerLogs, currentUser]);
 
-  const handleSchedClick = (t: any) => {
-    const hasSchedule = myLogs.some(l => l.TicketNo === t.TicketNo && l.ScheduledStart);
-    if (!hasSchedule && (!t.EstimatedHours || Number(t.EstimatedHours) <= 0)) {
-      showToast('Set estimated hours before scheduling this ticket', 'error');
-      return;
-    }
-    openModal('schedule', { ticketNo: t.TicketNo, description: t.Description });
-  };
+  const needsRework = useMemo(() => myAssigned.filter(t => t.Status === NEEDS_REWORK_STATUS), [myAssigned]);
 
   const stats = useMemo(() => {
-    const pending = myAssigned.filter(t => t.Status === 'Approved for Development' && !myLogs.some(l => l.TicketNo === t.TicketNo && l.ScheduledStart)).length;
-    const inProg = myAssigned.filter(t => ['Approved for Development', 'Under Development'].includes(t.Status) && myLogs.some(l => l.TicketNo === t.TicketNo && l.ScheduledStart)).length;
-    const completed = myAssigned.filter(t => ['Code Review / Merge Queue', 'Under Testing', 'Released'].includes(t.Status)).length;
+    const notEstimated = myAssigned.filter(t => t.Status === 'Not Estimated').length;
+    const estimatedNotScheduled = myAssigned.filter(t => t.Status === 'Estimated').length;
+    const inProg = myAssigned.filter(t => ['Scheduled', 'Under Development', 'Hold'].includes(t.Status)).length;
+    const completed = myAssigned.filter(t => PAST_DEV_STATUSES.includes(t.Status as any)).length;
     const todayH = myLogs.filter(l => l.Date === new Date().toISOString().split('T')[0]).reduce((s, l) => s + (Number(l.ActualHours) || 0), 0);
     const totalH = myLogs.reduce((s, l) => s + (Number(l.ActualHours) || 0), 0);
     const avg = completed > 0 ? (totalH / completed).toFixed(1) : '0';
-    return { assigned: myAssigned.length, pending, inProg, completed, todayH, totalH, avg };
+    return { assigned: myAssigned.length, notEstimated, estimatedNotScheduled, inProg, completed, todayH, totalH, avg };
   }, [myAssigned, myLogs]);
-
-  const pendingRows = useMemo(() => {
-    const pending = myAssigned.filter(t => PENDING_STATUSES.includes(t.Status));
-    const noEstimate = pending.filter(t => !t.EstimatedHours || Number(t.EstimatedHours) <= 0);
-    if (pending.length === 0 || !currentUser?.User) return [];
-    return [{ dev: currentUser.User, pending: pending.length, noEstimate: noEstimate.length }];
-  }, [myAssigned, currentUser]);
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <NeedsReworkBanner tickets={needsRework} showDeveloper={false} />
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         {[
           { label: 'Assigned', value: stats.assigned, sub: 'All tickets', color: '' },
-          { label: 'Pending', value: stats.pending, sub: 'No schedule', color: 'border-yellow-400' },
-          { label: 'In Progress', value: stats.inProg, sub: 'Scheduled', color: 'border-blue-400' },
-          { label: 'Completed', value: stats.completed, sub: 'Review/Testing', color: 'border-emerald-400' },
+          { label: 'Not Estimated', value: stats.notEstimated, sub: 'Needs an estimate', color: 'border-yellow-400' },
+          { label: 'Estimated, Not Scheduled', value: stats.estimatedNotScheduled, sub: 'Needs a calendar slot', color: 'border-amber-400' },
+          { label: 'In Progress', value: stats.inProg, sub: 'Scheduled/Developing/Hold', color: 'border-blue-400' },
+          { label: 'Completed', value: stats.completed, sub: 'Review onward', color: 'border-emerald-400' },
         ].map((s, i) => (
           <div key={i} className={`bg-white rounded-xl p-4 shadow-sm border border-gray-100 ${s.color ? 'border-l-4 ' + s.color : ''}`}>
             <p className="text-xs font-bold text-gray-400 uppercase">{s.label}</p>
@@ -306,7 +329,6 @@ function DeveloperDashboard() {
           </div>
         ))}
       </div>
-      <PendingTicketsCard rows={pendingRows} />
       <div className="grid grid-cols-3 gap-3">
         {[
           { label: 'Hours Today', value: `${stats.todayH}h`, gradient: 'from-blue-500 to-blue-600' },
@@ -343,10 +365,14 @@ function DeveloperDashboard() {
                 </div>
               </div>
               <div className="flex gap-2">
-                <button onClick={() => openModal('logWork', { ticketNo: t.TicketNo, description: t.Description })}
-                  className="bg-emerald-600 text-white px-3 py-2 rounded-lg hover:bg-emerald-700 text-sm flex items-center gap-1.5"><Clock size={14} />Log</button>
-                <button onClick={() => handleSchedClick(t)}
-                  className="bg-violet-600 text-white px-3 py-2 rounded-lg hover:bg-violet-700 text-sm flex items-center gap-1.5"><Calendar size={14} />Sched</button>
+                {['Scheduled', 'Under Development', 'Hold', 'Development Testing In Progress'].includes(t.Status) && (
+                  <button onClick={() => openModal('logWork', { ticketNo: t.TicketNo, description: t.Description })}
+                    className="bg-emerald-600 text-white px-3 py-2 rounded-lg hover:bg-emerald-700 text-sm flex items-center gap-1.5"><Clock size={14} />Log</button>
+                )}
+                {t.Status === 'Estimated' && (
+                  <button onClick={() => openModal('schedule', { ticketNo: t.TicketNo, description: t.Description })}
+                    className="bg-violet-600 text-white px-3 py-2 rounded-lg hover:bg-violet-700 text-sm flex items-center gap-1.5"><Calendar size={14} />Sched</button>
+                )}
                 <button onClick={() => viewTicket(t.TicketNo)}
                   className="bg-blue-600 text-white px-3 py-2 rounded-lg hover:bg-blue-700 text-sm flex items-center gap-1.5"><Eye size={14} />View</button>
               </div>
@@ -415,11 +441,144 @@ function HRDashboard() {
   );
 }
 
+/* ========== TEAM LEAD / MANAGER DASHBOARD ========== */
+const PER_DEV_COLUMNS = [...ACTIVE_DEV_STATUSES, ...PAST_DEV_STATUSES];
+
+function TeamLeadManagerDashboard() {
+  const { allTickets, masterData, viewTicket } = useStore();
+
+  const needsRework = useMemo(() => allTickets.filter(t => t.Status === NEEDS_REWORK_STATUS), [allTickets]);
+
+  const breakdown = useMemo(() => safeArr(masterData?.developers).map(dev => {
+    const devTickets = allTickets.filter(t => t.Developer === dev);
+    const counts: Record<string, number> = {};
+    PER_DEV_COLUMNS.forEach(s => { counts[s] = devTickets.filter(t => t.Status === s).length; });
+    return { dev, counts, total: devTickets.length };
+  }), [allTickets, masterData]);
+
+  return (
+    <div className="space-y-6">
+      <NeedsReworkBanner tickets={needsRework} />
+      <div className="bg-white rounded-xl p-4 md:p-6 shadow-sm border border-gray-100">
+        <h3 className="text-base font-semibold mb-4">Ticket Status by Developer</h3>
+        <div className="overflow-x-auto -mx-4 md:mx-0">
+          <table className="w-full min-w-[1000px]">
+            <thead><tr className="border-b border-gray-100">
+              <th className="px-3 py-2 text-left text-xs font-semibold text-gray-500 uppercase sticky left-0 bg-white">Developer</th>
+              {PER_DEV_COLUMNS.map(s => <th key={s} className="px-3 py-2 text-center text-[10px] font-semibold text-gray-500 uppercase whitespace-nowrap">{s}</th>)}
+              <th className="px-3 py-2 text-center text-xs font-semibold text-gray-700 uppercase">Total</th>
+            </tr></thead>
+            <tbody className="divide-y divide-gray-50">
+              {breakdown.map(row => (
+                <tr key={row.dev} className="hover:bg-gray-50/50">
+                  <td className="px-3 py-2 text-sm font-bold text-blue-600 sticky left-0 bg-white">{row.dev}</td>
+                  {PER_DEV_COLUMNS.map(s => (
+                    <td key={s} className={`px-3 py-2 text-center text-sm ${row.counts[s] > 0 && s === NEEDS_REWORK_STATUS ? 'text-red-600 font-bold' : row.counts[s] > 0 ? 'text-gray-700' : 'text-gray-300'}`}>
+                      {row.counts[s] || 0}
+                    </td>
+                  ))}
+                  <td className="px-3 py-2 text-center text-sm font-bold">{row.total}</td>
+                </tr>
+              ))}
+              {breakdown.length === 0 && <tr><td colSpan={PER_DEV_COLUMNS.length + 2} className="px-4 py-8 text-center text-gray-400">No developers found</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div className="bg-white rounded-xl p-4 md:p-6 shadow-sm border border-gray-100">
+        <h3 className="text-base font-semibold mb-4">Recent Tickets</h3>
+        <div className="space-y-2">
+          {allTickets.slice(0, 8).map(t => (
+            <div key={t.TicketNo} onClick={() => viewTicket(t.TicketNo)}
+              className="flex items-center justify-between p-3 bg-gray-50 rounded-lg cursor-pointer hover:bg-gray-100 transition">
+              <div className="flex-1 min-w-0 mr-3">
+                <p className="font-semibold text-sm">{t.TicketNo} <span className="text-gray-400 font-normal">{t.Developer ? `· ${t.Developer}` : ''}</span></p>
+                <p className="text-xs text-gray-500 truncate">{t.Description}</p>
+              </div>
+              <StatusBadge status={t.Status} />
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ========== DELIVERY MANAGER DASHBOARD ========== */
+function DeliveryManagerDashboard() {
+  const { allTickets, allReleases, loadReleases, viewTicket } = useStore();
+
+  useEffect(() => { loadReleases(); }, [loadReleases]);
+
+  const needsRework = useMemo(() => allTickets.filter(t => t.Status === NEEDS_REWORK_STATUS), [allTickets]);
+  const activeReleases = useMemo(() => allReleases.filter(r => ['Planning', 'Active'].includes(r.status)), [allReleases]);
+
+  const awaiting = useMemo(() => ({
+    codeReview: allTickets.filter(t => t.Status === 'Code Review & Merge').length,
+    devCompleted: allTickets.filter(t => t.Status === 'Development Completed').length,
+    underTesting: allTickets.filter(t => t.Status === 'Under Testing').length,
+  }), [allTickets]);
+
+  return (
+    <div className="space-y-6">
+      <NeedsReworkBanner tickets={needsRework} />
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        {[
+          { label: 'Awaiting Code Merge', value: awaiting.codeReview, icon: <Code size={20} className="text-pink-600" />, bg: 'bg-pink-50' },
+          { label: 'Awaiting Tester Assignment', value: awaiting.devCompleted, icon: <CheckCircle size={20} className="text-blue-600" />, bg: 'bg-blue-50' },
+          { label: 'Under Testing', value: awaiting.underTesting, icon: <TicketIcon size={20} className="text-teal-600" />, bg: 'bg-teal-50' },
+        ].map((s, i) => (
+          <div key={i} className="bg-white rounded-xl p-5 shadow-sm border border-gray-100">
+            <div className="flex items-center justify-between">
+              <div><p className="text-xs font-bold text-gray-400 uppercase tracking-wider">{s.label}</p><p className="text-3xl font-bold mt-1">{s.value}</p></div>
+              <div className={`w-12 h-12 ${s.bg} rounded-xl flex items-center justify-center`}>{s.icon}</div>
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="bg-white rounded-xl p-4 md:p-6 shadow-sm border border-gray-100">
+        <h3 className="text-base font-semibold mb-4 flex items-center gap-2"><Rocket size={16} /> Active Releases</h3>
+        {activeReleases.length === 0 ? <p className="text-sm text-gray-400 text-center py-4">No Planning/Active releases</p> : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {activeReleases.map(r => (
+              <div key={r.id} className="p-4 bg-gray-50 rounded-lg border border-gray-100">
+                <div className="flex justify-between items-start mb-2">
+                  <p className="font-bold text-sm">{r.name}</p>
+                  <span className="text-[10px] bg-violet-100 text-violet-700 px-2 py-0.5 rounded-full font-semibold">{r.releaseType}</span>
+                </div>
+                <p className="text-xs text-gray-400">{r.status} · Freeze {r.plannedDevFreezeDate ? String(r.plannedDevFreezeDate).split('T')[0] : '—'}</p>
+                <p className="text-xs text-gray-500 mt-1">{(r.totalTickets || 0) - (r.openTickets || 0)} / {r.totalTickets || 0} tickets done</p>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+      <div className="bg-white rounded-xl p-4 md:p-6 shadow-sm border border-gray-100">
+        <h3 className="text-base font-semibold mb-4">Recent Tickets</h3>
+        <div className="space-y-2">
+          {allTickets.slice(0, 8).map(t => (
+            <div key={t.TicketNo} onClick={() => viewTicket(t.TicketNo)}
+              className="flex items-center justify-between p-3 bg-gray-50 rounded-lg cursor-pointer hover:bg-gray-100 transition">
+              <div className="flex-1 min-w-0 mr-3">
+                <p className="font-semibold text-sm">{t.TicketNo} <span className="text-gray-400 font-normal">{t.Developer ? `· ${t.Developer}` : ''}</span></p>
+                <p className="text-xs text-gray-500 truncate">{t.Description}</p>
+              </div>
+              <StatusBadge status={t.Status} />
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export { StatusBadge };
 export function Dashboard() {
   const { currentUser } = useStore();
   if (currentUser?.UserType === 'Admin') return <AdminDashboard />;
   if (currentUser?.UserType === 'Support Staff') return <SupportDashboard />;
   if (currentUser?.UserType === 'HR') return <HRDashboard />;
+  if (currentUser?.UserType === 'Team Lead' || currentUser?.UserType === 'Manager') return <TeamLeadManagerDashboard />;
+  if (currentUser?.UserType === 'Delivery Manager') return <DeliveryManagerDashboard />;
   return <DeveloperDashboard />;
 }

@@ -56,6 +56,7 @@ function getMenuItems(ut: string, allowSupportCreateTicket: boolean): MenuItem[]
     { id: 'dashboard', icon: <Home size={20} />, label: 'Dashboard' },
     { id: 'tickets', icon: <Ticket size={20} />, label: 'All Tickets' },
     { id: 'createTicket', icon: <PlusCircle size={20} />, label: 'Create Ticket' },
+    { id: 'releases', icon: <GitBranch size={20} />, label: 'Releases' },
     { id: 'schedule', icon: <Calendar size={20} />, label: 'Work Schedule' },
     { id: 'taskAnalysis', icon: <BarChart3 size={20} />, label: 'Task Analysis' },
     { id: 'workloadForecast', icon: <Calendar size={20} />, label: 'Workload Forecast' },

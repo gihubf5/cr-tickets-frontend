@@ -19,15 +19,38 @@ export interface Ticket {
   VersionReleaseNo: string;
   ReleaseId?: number;
   ReleaseStatus?: string;
+  ReleaseType?: 'Main' | 'Patch';
+  ReleaseFreezeDate?: string;
   Developer: string;
   Tester?: string;
-  TestingStatus?: string;
   TestingNotes?: string;
+  OverallTestResult?: 'Success' | 'Need Improvement' | 'Failed';
+  TestingRound?: number;
+  HoldNote?: string;
+  DeclinedReason?: string;
   Remarks: string;
   PayType: string;
   Department: string;
   EstimatedHours?: number;
   RowIndex?: number;
+}
+
+export interface TicketTestCase {
+  id: number;
+  Round: number;
+  Description: string;
+  Result: 'Pass' | 'Fail';
+  CreatedAt: string;
+  CreatedBy: string;
+}
+
+export interface TicketActivityEntry {
+  FromStatus: string | null;
+  ToStatus: string;
+  Note: string | null;
+  Actor: string;
+  ActorRole: string;
+  CreatedAt: string;
 }
 
 export interface DeveloperLog {
@@ -69,13 +92,20 @@ export interface TicketTypeOption {
   name: string;
 }
 
-export type ReleaseStatus = 'Planning' | 'Active' | 'Test Release' | 'Released' | 'Closed';
+export type ReleaseStatus = 'Planning' | 'Active' | 'Released' | 'Closed';
+
+export type ReleaseType = 'Main' | 'Patch';
+
+export interface ReleaseEffortEntry {
+  Developer: string;
+  AvailableDays: number;
+}
 
 export interface ReleaseOption {
   id: number;
   name: string;
   status: ReleaseStatus;
-  plannedDevStartDate?: string;
+  releaseType: ReleaseType;
   plannedDevFreezeDate?: string;
   plannedMergeReviewStartDate?: string;
   plannedTestReleaseDate?: string;
@@ -85,11 +115,11 @@ export interface ReleaseOption {
   description?: string;
   totalTickets?: number;
   openTickets?: number;
+  effort?: ReleaseEffortEntry[];
 }
 
 export interface MasterData {
   clients: string[];
-  statuses: string[];
   crTypes: string[];
   versions: string[];
   userTypes: string[];
@@ -107,7 +137,7 @@ export interface MasterEntry {
   sort_order?: number;
 }
 
-export type MasterType = 'user-types' | 'clients' | 'statuses' | 'cr-types' | 'ticket-types';
+export type MasterType = 'user-types' | 'clients' | 'cr-types' | 'ticket-types';
 
 export interface AppNotification {
   id: string;

@@ -64,7 +64,7 @@ function urlBase64ToUint8Array(base64String: string) {
   return outputArray;
 }
 
-const defaultMaster: MasterData = { clients: [], statuses: [], crTypes: [], versions: [], userTypes: [], developers: [], supportStaff: [], ticketTypes: [], releases: [] };
+const defaultMaster: MasterData = { clients: [], crTypes: [], versions: [], userTypes: [], developers: [], supportStaff: [], ticketTypes: [], releases: [] };
 const StoreContext = createContext<StoreContextType | null>(null);
 
 export function useStore() {
@@ -182,8 +182,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         id: row.id,
         name: row.name,
         status: row.status,
+        releaseType: row.release_type,
         description: row.description,
-        plannedDevStartDate: row.planned_dev_start_date,
         plannedDevFreezeDate: row.planned_dev_freeze_date,
         plannedMergeReviewStartDate: row.planned_merge_review_start_date,
         plannedTestReleaseDate: row.planned_test_release_date,
@@ -237,19 +237,19 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const isCreator = user.User === t.User;
       const isDeveloper = user.User === t.Developer;
 
-      // 1. New Ticket for Admins to approve
-      if (t.Status === 'New Request' && userIsAdmin) {
+      // 1. New Ticket for Admins/Team Leads to triage (tag to a release)
+      if (t.Status === 'Unassigned' && (userIsAdmin || user.UserType === 'Team Lead')) {
         notifs.push({ id, type: 'new', title: 'New Ticket', message: `${t.TicketNo} created by ${t.User}`, ticketNo: t.TicketNo, date: t.DateTime });
       }
 
       // 2. Assignment for Developer AND Creator
-      if (t.Status === 'Approved for Development') {
+      if (t.Status === 'Not Estimated') {
         if (isDeveloper) {
           notifs.push({ id, type: 'assignment', title: 'New Assignment', message: `You have been assigned to ${t.TicketNo}`, ticketNo: t.TicketNo, date: t.DateTime });
         }
         // Notify creator if they aren't the developer who was just notified
         if (isCreator && !isDeveloper) {
-          notifs.push({ id: `${id}-creator`, type: 'status_change', title: 'Ticket Approved', message: `${t.TicketNo} is approved and assigned to ${t.Developer}`, ticketNo: t.TicketNo, date: t.DateTime });
+          notifs.push({ id: `${id}-creator`, type: 'status_change', title: 'Ticket Assigned', message: `${t.TicketNo} is assigned to ${t.Developer}`, ticketNo: t.TicketNo, date: t.DateTime });
         }
       }
 
@@ -258,14 +258,19 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         notifs.push({ id, type: 'release', title: 'Ticket Released', message: `${t.TicketNo} has been released`, ticketNo: t.TicketNo, date: t.DateTime });
       }
 
-      // 4. Rejection for Creator
-      if (t.Status === 'Rejected' && isCreator) {
-        notifs.push({ id, type: 'status_change', title: 'Ticket Rejected', message: `${t.TicketNo} has been rejected`, ticketNo: t.TicketNo, date: t.DateTime });
+      // 4. Decline for Creator
+      if (t.Status === 'Declined' && isCreator) {
+        notifs.push({ id, type: 'status_change', title: 'Ticket Declined', message: `${t.TicketNo} has been declined`, ticketNo: t.TicketNo, date: t.DateTime });
       }
 
       // 5. Status update for Creator when it goes to testing
       if (t.Status === 'Under Testing' && isCreator) {
         notifs.push({ id, type: 'status_change', title: 'Ready for Testing', message: `${t.TicketNo} is now under testing`, ticketNo: t.TicketNo, date: t.DateTime });
+      }
+
+      // 6. Needs-rework loop for the Developer and triage roles
+      if (t.Status === 'Development Testing In Progress' && (isDeveloper || userIsAdmin || ['Team Lead', 'Manager', 'Delivery Manager'].includes(user.UserType))) {
+        notifs.push({ id, type: 'status_change', title: 'Needs Rework', message: `${t.TicketNo} failed testing and needs rework`, ticketNo: t.TicketNo, date: t.DateTime });
       }
     });
 

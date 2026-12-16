@@ -1,10 +1,9 @@
 import { useMemo, useState } from 'react';
 import { useStore, safeArr } from '../store';
-
-const PENDING_STATUSES = ['Documentation Pending', 'Approved for Development', 'Under Development'];
+import { ACTIVE_DEV_STATUSES } from '../statusFlow';
 
 export function TaskAnalysisPage() {
-  const { currentUser, allTickets, developerLogs, masterData } = useStore();
+  const { currentUser, allTickets, masterData } = useStore();
   const canFilterOthers = ['Admin', 'Team Lead', 'Manager'].includes(currentUser?.UserType || '');
   const [devFilter, setDevFilter] = useState('');
   const [releaseFilter, setReleaseFilter] = useState('');
@@ -16,17 +15,13 @@ export function TaskAnalysisPage() {
     return list;
   }, [allTickets, canFilterOthers, devFilter, releaseFilter, currentUser]);
 
-  const hasSchedule = (t: { TicketNo: string; Developer: string }) =>
-    developerLogs.some(l => l.TicketNo === t.TicketNo && l.Developer === t.Developer && l.TicketNo !== 'LEAVE' && l.ScheduledStart);
-
   const stats = useMemo(() => {
-    const pending = scopedTickets.filter(t => PENDING_STATUSES.includes(t.Status));
-    const estimated = pending.filter(t => Number(t.EstimatedHours) > 0);
-    const estimatedUnscheduled = estimated.filter(t => !hasSchedule(t));
-    const scheduled = pending.filter(t => hasSchedule(t));
+    const pending = scopedTickets.filter(t => ACTIVE_DEV_STATUSES.includes(t.Status as any));
+    const estimated = pending.filter(t => t.Status !== 'Not Estimated');
+    const estimatedUnscheduled = pending.filter(t => t.Status === 'Estimated');
+    const scheduled = pending.filter(t => ['Scheduled', 'Under Development', 'Hold', 'Development Testing In Progress'].includes(t.Status));
     return { pending: pending.length, estimated: estimated.length, estimatedUnscheduled: estimatedUnscheduled.length, scheduled: scheduled.length };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scopedTickets, developerLogs]);
+  }, [scopedTickets]);
 
   return (
     <div className="space-y-6">
@@ -48,7 +43,7 @@ export function TaskAnalysisPage() {
       )}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {[
-          { label: 'Pending Tickets', value: stats.pending, sub: 'Documentation / Approved / In Dev', color: '' },
+          { label: 'Pending Tickets', value: stats.pending, sub: 'Not Estimated through Hold', color: '' },
           { label: 'Estimated Tickets', value: stats.estimated, sub: 'Have estimated hours', color: 'border-blue-400' },
           { label: 'Estimated & Not Scheduled', value: stats.estimatedUnscheduled, sub: 'Needs a date on the calendar', color: 'border-amber-400' },
           { label: 'Scheduled Tickets', value: stats.scheduled, sub: 'On the calendar', color: 'border-emerald-400' },

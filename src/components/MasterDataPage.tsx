@@ -6,7 +6,6 @@ import { Plus, Edit, Trash2 } from 'lucide-react';
 const TABS: { type: MasterType; label: string }[] = [
   { type: 'user-types', label: 'User Types' },
   { type: 'clients', label: 'Clients' },
-  { type: 'statuses', label: 'Statuses' },
   { type: 'cr-types', label: 'CR Types' },
   { type: 'ticket-types', label: 'Ticket Types' },
 ];

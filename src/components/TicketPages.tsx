@@ -1,6 +1,8 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { useStore, safeArr } from '../store';
 import { StatusBadge } from './Dashboard';
+import { TicketActions } from './TicketActions';
+import { TICKET_STATUSES } from '../statusFlow';
 import {
   Search, PlusCircle, Eye, Paperclip,
   Save, Building2, GitBranch, Upload, ChevronLeft,
@@ -46,7 +48,7 @@ export function AllTicketsPage() {
           </div>
           <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className={selCls}>
             <option value="">All Statuses</option>
-            {safeArr(masterData?.statuses).map(s => <option key={s} value={s}>{s}</option>)}
+            {TICKET_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
           </select>
           <select value={clientFilter} onChange={e => setClientFilter(e.target.value)} className={selCls}>
             <option value="">All Clients</option>
@@ -169,7 +171,7 @@ export function CreateTicketPage() {
     setSubmitting(true);
     const r = await callApi('createTicket', {
       client, payType, department, description, remarks,
-      status: 'New Request', ticketType, radarTaskId: radarTaskId.trim() || undefined,
+      ticketType, radarTaskId: radarTaskId.trim() || undefined,
       createdForUser: isAdmin ? createdForUser : undefined,
     });
     if (r.success) {
@@ -268,23 +270,14 @@ export function CreateTicketPage() {
 
 /* ========== TICKET DETAIL ========== */
 export function TicketDetailPage() {
-  const { allTickets, developerLogs, allComments, allFiles, currentUser, masterData, selectedTicketNo,
-    navigate, callApi, showToast, refreshData, openModal } = useStore();
+  const { allTickets, developerLogs, allComments, allFiles, selectedTicketNo,
+    navigate, refreshData, openModal } = useStore();
   const [tab, setTab] = useState<'logs' | 'comments' | 'files'>('logs');
-  const [updating, setUpdating] = useState(false);
 
   const ticket = useMemo(() => allTickets.find(t => t.TicketNo === selectedTicketNo), [allTickets, selectedTicketNo]);
   const logs = useMemo(() => developerLogs.filter(l => l.TicketNo === selectedTicketNo), [developerLogs, selectedTicketNo]);
   const comments = useMemo(() => allComments.filter(c => c.TicketNo === selectedTicketNo), [allComments, selectedTicketNo]);
   const files = useMemo(() => allFiles.filter(f => f.TicketNo === selectedTicketNo), [allFiles, selectedTicketNo]);
-
-  const [dev, setDev] = useState('');
-  const [releaseId, setReleaseId] = useState<number | ''>('');
-  const [status, setStatus] = useState('');
-
-  useEffect(() => {
-    if (ticket) { setDev(ticket.Developer); setReleaseId(ticket.ReleaseId || ''); setStatus(ticket.Status); }
-  }, [ticket]);
 
   if (!ticket) return (
     <div className="text-center py-20">
@@ -292,33 +285,6 @@ export function TicketDetailPage() {
       <button onClick={() => navigate('dashboard')} className="text-blue-600 hover:underline">Go to Dashboard</button>
     </div>
   );
-
-  const isAdmin = currentUser?.UserType === 'Admin';
-  const isTeamLead = currentUser?.UserType === 'Team Lead';
-  const canTriage = isAdmin || isTeamLead;
-  const isOwnTicketDeveloper = currentUser?.UserType === 'Developer' && currentUser.User === ticket.Developer;
-
-  const handleUpdate = async () => {
-    setUpdating(true);
-    const oldStatus = ticket.Status;
-    const r = await callApi('updateTicket', { ticketNo: ticket.TicketNo, developer: dev, releaseId: releaseId || null, status });
-    if (r.success) {
-      showToast('Ticket updated!');
-      if (oldStatus !== status || dev !== ticket.Developer || releaseId !== (ticket.ReleaseId || '')) {
-        await callApi('sendEmailNotification', { type: 'ticketUpdated', ticketNo: ticket.TicketNo, oldStatus, newStatus: status, developer: dev });
-      }
-      await refreshData();
-    } else showToast(r.error || 'Update failed', 'error');
-    setUpdating(false);
-  };
-
-  const handleMoveToCodeReview = async () => {
-    setUpdating(true);
-    const r = await callApi('updateTicket', { ticketNo: ticket.TicketNo, status: 'Code Review / Merge Queue' });
-    if (r.success) { showToast('Moved to Code Review / Merge Queue!'); await refreshData(); }
-    else showToast(r.error || 'Update failed', 'error');
-    setUpdating(false);
-  };
 
   const infoItem = (label: string, value: string) => (
     <div><p className="text-[11px] font-bold text-gray-400 uppercase tracking-wider">{label}</p><p className="font-medium text-sm mt-0.5">{value || '—'}</p></div>
@@ -335,12 +301,6 @@ export function TicketDetailPage() {
             <h2 className="text-xl font-bold">{ticket.TicketNo}</h2>
             <StatusBadge status={ticket.Status} />
           </div>
-          {isOwnTicketDeveloper && ticket.Status === 'Under Development' && (
-            <button onClick={handleMoveToCodeReview} disabled={updating}
-              className="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-indigo-700 disabled:opacity-50">
-              Move to Code Review
-            </button>
-          )}
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm mb-6">
           {infoItem('Created By', ticket.User)}
@@ -354,7 +314,9 @@ export function TicketDetailPage() {
           {infoItem('Version', ticket.VersionReleaseNo || 'Not assigned')}
           {infoItem('Developer', ticket.Developer || 'Not assigned')}
           {infoItem('Tester', ticket.Tester || 'Not assigned')}
-          {infoItem('Testing Status', ticket.TestingStatus || 'Not Started')}
+          {infoItem('Testing Round', ticket.TestingRound ? String(ticket.TestingRound) : '—')}
+          {ticket.OverallTestResult && infoItem('Last Test Result', ticket.OverallTestResult)}
+          {ticket.TestingNotes && infoItem('Testing Notes', ticket.TestingNotes)}
         </div>
         <div className="mb-6">
           <p className="text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-1">Description</p>
@@ -429,48 +391,11 @@ export function TicketDetailPage() {
           )}
         </div>
 
-        {/* Triage Actions */}
-        {canTriage && (
-          <div className="border-t pt-6 mt-6">
-            <h4 className="font-semibold mb-4 flex items-center gap-2"><Save size={16} /> Triage Actions</h4>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              <div>
-                <label className="text-xs font-bold text-gray-400 uppercase">Developer</label>
-                <select value={dev} onChange={e => setDev(e.target.value)} className="w-full mt-1 px-3 py-2 border rounded-lg text-sm bg-white">
-                  <option value="">Select Developer</option>
-                  {safeArr(masterData?.developers).map(d => <option key={d} value={d}>{d}</option>)}
-                </select>
-              </div>
-              <div>
-                <label className="text-xs font-bold text-gray-400 uppercase">Release</label>
-                {ticket.ReleaseStatus && !['Planning', 'Active'].includes(ticket.ReleaseStatus) ? (
-                  <p className="w-full mt-1 px-3 py-2 border rounded-lg text-sm bg-gray-50 text-gray-500">
-                    {ticket.VersionReleaseNo} (locked — release is {ticket.ReleaseStatus})
-                  </p>
-                ) : (
-                  <select value={releaseId} onChange={e => setReleaseId(e.target.value ? Number(e.target.value) : '')} className="w-full mt-1 px-3 py-2 border rounded-lg text-sm bg-white">
-                    <option value="">No Release</option>
-                    {safeArr(masterData?.releases).filter(r => ['Planning', 'Active'].includes(r.status)).map(r => (
-                      <option key={r.id} value={r.id}>{r.name}</option>
-                    ))}
-                  </select>
-                )}
-              </div>
-              <div>
-                <label className="text-xs font-bold text-gray-400 uppercase">Status</label>
-                <select value={status} onChange={e => setStatus(e.target.value)} className="w-full mt-1 px-3 py-2 border rounded-lg text-sm bg-white">
-                  {safeArr(masterData?.statuses).map(s => <option key={s} value={s}>{s}</option>)}
-                </select>
-              </div>
-              <div className="flex items-end">
-                <button onClick={handleUpdate} disabled={updating}
-                  className="w-full bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700 transition text-sm font-medium disabled:opacity-50">
-                  {updating ? 'Updating...' : 'Update Ticket'}
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
+        {/* Pipeline Actions */}
+        <div className="border-t pt-6 mt-6">
+          <h4 className="font-semibold mb-4 flex items-center gap-2"><Save size={16} /> Next Action</h4>
+          <TicketActions ticket={ticket} onChanged={refreshData} />
+        </div>
       </div>
     </div>
   );
@@ -499,7 +424,7 @@ export function MyTicketsPage() {
         <div className="flex flex-wrap gap-2 w-full sm:w-auto">
           <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search..." className="px-3 py-2 border rounded-lg text-sm w-full sm:w-40 outline-none" />
           <select value={clientF} onChange={e => setClientF(e.target.value)} className={selCls}><option value="">All Clients</option>{safeArr(masterData?.clients).map(c => <option key={c}>{c}</option>)}</select>
-          <select value={statusF} onChange={e => setStatusF(e.target.value)} className={selCls}><option value="">All Status</option>{safeArr(masterData?.statuses).map(s => <option key={s}>{s}</option>)}</select>
+          <select value={statusF} onChange={e => setStatusF(e.target.value)} className={selCls}><option value="">All Status</option>{TICKET_STATUSES.map(s => <option key={s}>{s}</option>)}</select>
           <button onClick={() => navigate('createTicket')} className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-1"><PlusCircle size={14} /> New</button>
         </div>
       </div>

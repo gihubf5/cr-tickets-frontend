@@ -614,14 +614,12 @@ function LogWorkModal({ ticketNo, description }: { ticketNo?: string, descriptio
           <input type="number" value={hours} onChange={e => setHours(e.target.value)} step="0.5" min="0" className="w-full px-3 py-2 border rounded-lg outline-none focus:ring-2 focus:ring-emerald-500" placeholder="e.g. 2.5" required />
         </div>
       </div>
-      <div><label className="block font-medium text-gray-700 mb-1">Update Status</label>
-        <select value={status} onChange={e => setStatus(e.target.value)} className="w-full px-3 py-2 border rounded-lg outline-none focus:ring-2 focus:ring-emerald-500">
-          {ticketNo ? (
-            <><option value="">No Change</option><option value="Under Development">Under Development</option><option value="Code Review / Merge Queue">Code Review / Merge Queue</option></>
-          ) : (
-            <><option value="In Progress">In Progress</option><option value="Completed">Completed</option></>
-          )}
-        </select></div>
+      {!ticketNo && (
+        <div><label className="block font-medium text-gray-700 mb-1">Update Status</label>
+          <select value={status} onChange={e => setStatus(e.target.value)} className="w-full px-3 py-2 border rounded-lg outline-none focus:ring-2 focus:ring-emerald-500">
+            <option value="In Progress">In Progress</option><option value="Completed">Completed</option>
+          </select></div>
+      )}
       <div><label className="block font-medium text-gray-700 mb-1">Work Description</label><textarea value={desc} onChange={e => setDesc(e.target.value)} className="w-full px-3 py-2 border rounded-lg outline-none focus:ring-2 focus:ring-emerald-500" rows={3} placeholder="Describe what you worked on..." required /></div>
       <button type="submit" className="w-full bg-emerald-600 text-white py-2 rounded-lg hover:bg-emerald-700 font-medium transition-colors duration-200 mt-2">Log Work</button>
     </form>
@@ -797,7 +795,7 @@ function AppRoutes() {
             <Route path="/users" element={<ProtectedRoute allowedRoles={['Admin']}><UsersPage /></ProtectedRoute>} />
             <Route path="/masters" element={<ProtectedRoute allowedRoles={['Admin']}><MasterDataPage /></ProtectedRoute>} />
             <Route path="/workloadForecast" element={<ProtectedRoute allowedRoles={['Admin', 'Team Lead', 'Manager']}><WorkloadForecastPage /></ProtectedRoute>} />
-            <Route path="/releases" element={<ProtectedRoute allowedRoles={['Admin', 'Delivery Manager']}><ReleasesPage /></ProtectedRoute>} />
+            <Route path="/releases" element={<ProtectedRoute allowedRoles={['Admin', 'Delivery Manager', 'Team Lead']}><ReleasesPage /></ProtectedRoute>} />
             <Route path="/testingQueue" element={<ProtectedRoute allowedRoles={['Admin', 'Support Staff', 'Manager']}><TestingQueuePage /></ProtectedRoute>} />
 
             {/* HR Routes */}
