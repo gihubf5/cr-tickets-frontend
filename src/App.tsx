@@ -517,7 +517,7 @@ function SetEstHoursModal({ ticketNo }: { ticketNo?: string }) {
     e.preventDefault();
     if (!hours || Number(hours) <= 0) { showToast('Enter a valid number of hours', 'error'); return; }
     setIsSubmitting(true);
-    const r = await callApi('updateTicket', { ticketNo, estHours: Number(hours) });
+    const r = await callApi('setEstimate', { ticketNo, estimatedHours: Number(hours) });
     if (r.success) {
       showToast('Estimated hours saved!');
       closeModal();
