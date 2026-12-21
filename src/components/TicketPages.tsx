@@ -5,7 +5,7 @@ import { TicketActions } from './TicketActions';
 import { TICKET_STATUSES } from '../statusFlow';
 import {
   Search, PlusCircle, Eye, Paperclip,
-  Save, Building2, GitBranch, Upload, ChevronLeft,
+  Save, Building2, GitBranch, Upload, ChevronLeft, Pencil, X,
 } from 'lucide-react';
 
 /* ========== ALL TICKETS (Admin) ========== */
@@ -271,13 +271,32 @@ export function CreateTicketPage() {
 /* ========== TICKET DETAIL ========== */
 export function TicketDetailPage() {
   const { allTickets, developerLogs, allComments, allFiles, selectedTicketNo,
-    navigate, refreshData, openModal } = useStore();
+    navigate, refreshData, openModal, currentUser, callApi, showToast } = useStore();
   const [tab, setTab] = useState<'logs' | 'comments' | 'files'>('logs');
+  const [editingDescription, setEditingDescription] = useState(false);
+  const [descriptionDraft, setDescriptionDraft] = useState('');
+  const [savingDescription, setSavingDescription] = useState(false);
 
   const ticket = useMemo(() => allTickets.find(t => t.TicketNo === selectedTicketNo), [allTickets, selectedTicketNo]);
   const logs = useMemo(() => developerLogs.filter(l => l.TicketNo === selectedTicketNo), [developerLogs, selectedTicketNo]);
   const comments = useMemo(() => allComments.filter(c => c.TicketNo === selectedTicketNo), [allComments, selectedTicketNo]);
   const files = useMemo(() => allFiles.filter(f => f.TicketNo === selectedTicketNo), [allFiles, selectedTicketNo]);
+
+  const canEditDescription = ['Admin', 'Team Lead', 'Delivery Manager'].includes(currentUser?.UserType || '');
+
+  const saveDescription = async () => {
+    if (!ticket || !descriptionDraft.trim()) return;
+    setSavingDescription(true);
+    const r = await callApi('editTicketDescription', { ticketNo: ticket.TicketNo, description: descriptionDraft.trim() });
+    setSavingDescription(false);
+    if (r.success) {
+      showToast('Description updated!');
+      setEditingDescription(false);
+      await refreshData();
+    } else {
+      showToast(r.error || 'Failed to update description', 'error');
+    }
+  };
 
   if (!ticket) return (
     <div className="text-center py-20">
@@ -319,8 +338,33 @@ export function TicketDetailPage() {
           {ticket.TestingNotes && infoItem('Testing Notes', ticket.TestingNotes)}
         </div>
         <div className="mb-6">
-          <p className="text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-1">Description</p>
-          <p className="text-sm whitespace-pre-wrap bg-gray-50 p-3 rounded-lg">{ticket.Description}</p>
+          <div className="flex items-center justify-between mb-1">
+            <p className="text-[11px] font-bold text-gray-400 uppercase tracking-wider">Description</p>
+            {canEditDescription && !editingDescription && (
+              <button onClick={() => { setDescriptionDraft(ticket.Description); setEditingDescription(true); }}
+                className="text-xs text-blue-600 hover:underline flex items-center gap-1">
+                <Pencil size={12} /> Edit
+              </button>
+            )}
+          </div>
+          {editingDescription ? (
+            <div className="space-y-2">
+              <textarea value={descriptionDraft} onChange={e => setDescriptionDraft(e.target.value)}
+                className="w-full px-3 py-2 border rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-500" rows={4} />
+              <div className="flex gap-2">
+                <button disabled={savingDescription || !descriptionDraft.trim()} onClick={saveDescription}
+                  className="bg-blue-600 text-white px-3 py-1.5 rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-50 flex items-center gap-1">
+                  <Save size={14} /> {savingDescription ? 'Saving...' : 'Save'}
+                </button>
+                <button disabled={savingDescription} onClick={() => setEditingDescription(false)}
+                  className="bg-gray-100 text-gray-700 px-3 py-1.5 rounded-lg text-sm font-medium hover:bg-gray-200 flex items-center gap-1">
+                  <X size={14} /> Cancel
+                </button>
+              </div>
+            </div>
+          ) : (
+            <p className="text-sm whitespace-pre-wrap bg-gray-50 p-3 rounded-lg">{ticket.Description}</p>
+          )}
         </div>
         {ticket.Remarks && (
           <div className="mb-6">
