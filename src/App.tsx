@@ -834,7 +834,7 @@ function AppRoutes() {
             <Route path="/leaveReport" element={<ProtectedRoute allowedRoles={['Admin', 'HR', 'Team Lead', 'Manager']}><LeaveReportPage /></ProtectedRoute>} />
 
             {/* Admin + Developer Routes */}
-            <Route path="/taskAnalysis" element={<ProtectedRoute allowedRoles={['Admin', 'Developer', 'Team Lead', 'Manager']}><TaskAnalysisPage /></ProtectedRoute>} />
+            <Route path="/taskAnalysis" element={<ProtectedRoute allowedRoles={['Admin', 'Developer', 'Team Lead', 'Manager', 'Delivery Manager']}><TaskAnalysisPage /></ProtectedRoute>} />
 
             {/* Support Staff Routes (Allowing Admins fallback access) */}
             <Route path="/myTickets" element={<ProtectedRoute allowedRoles={['Admin', 'Support Staff']}><MyTicketsPage /></ProtectedRoute>} />
