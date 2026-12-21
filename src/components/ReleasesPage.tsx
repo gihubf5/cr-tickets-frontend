@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useStore, safeArr } from '../store';
 import type { ReleaseOption } from '../types';
-import { Plus, ChevronLeft, Printer, Rocket, AlertTriangle } from 'lucide-react';
+import { Plus, ChevronLeft, Printer, Rocket, AlertTriangle, Pencil } from 'lucide-react';
 
 const STATUS_COLORS: Record<string, string> = {
   Planning: 'bg-gray-100 text-gray-700',
@@ -145,7 +145,7 @@ function EffortPanel({ releaseId, effort, onSaved }: { releaseId: number; effort
 
 /* ========== RELEASE DETAIL (ticket list, tester assignment, finalize, release note) ========== */
 function ReleaseDetail({ release, onBack, onChanged }: { release: ReleaseOption; onBack: () => void; onChanged: () => void }) {
-  const { currentUser, masterData, callApi, showToast } = useStore();
+  const { currentUser, masterData, callApi, showToast, openModal } = useStore();
   const [tickets, setTickets] = useState<any[]>([]);
   const [effort, setEffort] = useState<{ Developer: string; AvailableDays: number }[]>([]);
   const [loading, setLoading] = useState(true);
@@ -221,6 +221,12 @@ function ReleaseDetail({ release, onBack, onChanged }: { release: ReleaseOption;
             <div className="mt-1 flex gap-2"><StatusPill status={release.status} /><span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-violet-100 text-violet-700">{release.releaseType}</span></div>
           </div>
           <div className="flex gap-2 flex-wrap">
+            {['Planning', 'Active'].includes(release.status) && (isAdmin || isDM) && (
+              <button onClick={() => openModal('release', { release, onSaved: onChanged })}
+                className="bg-gray-100 text-gray-700 px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-200 flex items-center gap-1.5">
+                <Pencil size={14} /> Edit Release
+              </button>
+            )}
             {release.status === 'Planning' && (isAdmin || isDM) && (
               <button onClick={() => doStatusChange('Active')} className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700">Start Development</button>
             )}

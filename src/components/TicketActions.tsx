@@ -38,9 +38,12 @@ export function TicketActions({ ticket, onChanged }: { ticket: Ticket; onChanged
         <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2">
           <select value={releaseId} onChange={e => setReleaseId(e.target.value)} className={selCls}>
             <option value="">Select release to tag...</option>
-            {safeArr(masterData?.releases).filter(r => ['Planning', 'Active'].includes(r.status)).map(r => (
-              <option key={r.id} value={r.id}>{r.name} ({r.releaseType})</option>
-            ))}
+            {safeArr(masterData?.releases)
+              .filter(r => ['Planning', 'Active'].includes(r.status))
+              .filter(r => !r.plannedDevFreezeDate || new Date().toISOString().split('T')[0] <= String(r.plannedDevFreezeDate).split('T')[0])
+              .map(r => (
+                <option key={r.id} value={r.id}>{r.name} ({r.releaseType})</option>
+              ))}
           </select>
           <button disabled={busy || !releaseId} className={btnCls}
             onClick={() => run(() => callApi('tagRelease', { ticketNo: ticket.TicketNo, releaseId: Number(releaseId) }), 'Tagged to release!')}>

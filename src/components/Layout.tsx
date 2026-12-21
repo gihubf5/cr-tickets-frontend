@@ -48,6 +48,7 @@ function getMenuItems(ut: string, allowSupportCreateTicket: boolean): MenuItem[]
   ];
   if (ut === 'Delivery Manager') return [
     { id: 'dashboard', icon: <Home size={20} />, label: 'Dashboard' },
+    { id: 'createTicket', icon: <PlusCircle size={20} />, label: 'Create Ticket' },
     { id: 'releases', icon: <GitBranch size={20} />, label: 'Releases' },
     { id: 'reports', icon: <BarChart3 size={20} />, label: 'Reports & Analytics' },
     { id: 'taskAnalysis', icon: <BarChart3 size={20} />, label: 'Task Analysis' },
