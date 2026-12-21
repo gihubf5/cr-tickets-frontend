@@ -136,20 +136,48 @@ function CommentModal({ ticketNo }: { ticketNo?: string }) {
   );
 }
 
+const ALLOWED_FILE_EXTENSIONS = ['.txt', '.pdf', '.doc', '.docx', '.xls', '.xlsx', '.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp'];
+const MAX_UPLOAD_SIZE = 15 * 1024 * 1024; // 15 MB, matches the backend limit
+
 function FileModal({ ticketNo }: { ticketNo?: string }) {
   const { allFiles, currentUser, callApi, showToast, refreshData, closeModal } = useStore();
   const [file, setFile] = React.useState<File | null>(null);
   const [desc, setDesc] = React.useState('');
+  const [isUploading, setIsUploading] = React.useState(false);
   const ticketFiles = allFiles.filter(f => f.TicketNo === ticketNo);
+
+  const isAllowedFile = (f: File) => {
+    const ext = `.${f.name.split('.').pop()?.toLowerCase() || ''}`;
+    return ALLOWED_FILE_EXTENSIONS.includes(ext);
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const picked = e.target.files?.[0] || null;
+    if (picked && !isAllowedFile(picked)) {
+      showToast('Only TXT, PDF, DOC/DOCX, XLS/XLSX and image files are allowed.', 'error');
+      e.target.value = '';
+      setFile(null);
+      return;
+    }
+    if (picked && picked.size > MAX_UPLOAD_SIZE) {
+      showToast('File is too large (max 15 MB).', 'error');
+      e.target.value = '';
+      setFile(null);
+      return;
+    }
+    setFile(picked);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!file) return;
+    setIsUploading(true);
     const reader = new FileReader();
     reader.onload = async (evt) => {
       const base64 = (evt.target?.result as string).split(',')[1];
       const r = await callApi('uploadFile', { ticketNo, fileName: file.name, mimeType: file.type, content: base64, description: desc, uploadedBy: currentUser?.User });
       if (r.success) { showToast('File uploaded!'); await refreshData(); closeModal(); }
+      else { showToast(r.error || 'Failed to upload file', 'error'); setIsUploading(false); }
     };
     reader.readAsDataURL(file);
   };
@@ -173,13 +201,16 @@ function FileModal({ ticketNo }: { ticketNo?: string }) {
       <form onSubmit={handleSubmit} className="space-y-3 border-t pt-4 text-sm">
         <div>
            <label className="block text-gray-700 font-medium mb-1">Select File</label>
-           <input type="file" onChange={e => setFile(e.target.files?.[0] || null)} className="w-full px-3 py-2 border rounded-lg bg-gray-50" required />
+           <input type="file" accept=".txt,.pdf,.doc,.docx,.xls,.xlsx,image/*" onChange={handleFileChange} className="w-full px-3 py-2 border rounded-lg bg-gray-50" required />
+           <p className="text-xs text-gray-400 mt-1">TXT, PDF, DOC/DOCX, XLS/XLSX or image - max 15 MB.</p>
         </div>
         <div>
            <label className="block text-gray-700 font-medium mb-1">Description (optional)</label>
            <input type="text" value={desc} onChange={e => setDesc(e.target.value)} className="w-full px-3 py-2 border rounded-lg outline-none focus:ring-2 focus:ring-blue-500" placeholder="What is this file for?" />
         </div>
-        <button type="submit" className="w-full bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700 font-medium transition-colors duration-200 mt-2">Upload File</button>
+        <button type="submit" disabled={isUploading} className="w-full bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700 font-medium transition-colors duration-200 mt-2 disabled:opacity-50">
+          {isUploading ? 'Uploading...' : 'Upload File'}
+        </button>
       </form>
     </div>
   );
