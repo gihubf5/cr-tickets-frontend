@@ -840,11 +840,11 @@ function AppRoutes() {
             <Route path="/search" element={<ProtectedRoute allowedRoles={['Admin', 'Support Staff', 'Manager']}><SearchTicketsPage /></ProtectedRoute>} />
 
             {/* Developer Routes (Allowing Admins fallback access) */}
-            <Route path="/currentTasks" element={<ProtectedRoute allowedRoles={['Admin', 'Developer']}><CurrentTasksPage /></ProtectedRoute>} />
-            <Route path="/pastTickets" element={<ProtectedRoute allowedRoles={['Admin', 'Developer']}><PastTicketsPage /></ProtectedRoute>} />
-            <Route path="/holdTickets" element={<ProtectedRoute allowedRoles={['Admin', 'Developer']}><HoldTicketsPage /></ProtectedRoute>} />
-            <Route path="/mySchedule" element={<ProtectedRoute allowedRoles={['Admin', 'Developer']}><MySchedulePage /></ProtectedRoute>} />
-            <Route path="/logWork" element={<ProtectedRoute allowedRoles={['Admin', 'Developer']}><WorkLogPage /></ProtectedRoute>} />
+            <Route path="/currentTasks" element={<ProtectedRoute allowedRoles={['Admin', 'Developer', 'Team Lead', 'Delivery Manager']}><CurrentTasksPage /></ProtectedRoute>} />
+            <Route path="/pastTickets" element={<ProtectedRoute allowedRoles={['Admin', 'Developer', 'Team Lead', 'Delivery Manager']}><PastTicketsPage /></ProtectedRoute>} />
+            <Route path="/holdTickets" element={<ProtectedRoute allowedRoles={['Admin', 'Developer', 'Team Lead', 'Delivery Manager']}><HoldTicketsPage /></ProtectedRoute>} />
+            <Route path="/mySchedule" element={<ProtectedRoute allowedRoles={['Admin', 'Developer', 'Team Lead', 'Delivery Manager']}><MySchedulePage /></ProtectedRoute>} />
+            <Route path="/logWork" element={<ProtectedRoute allowedRoles={['Admin', 'Developer', 'Team Lead', 'Delivery Manager']}><WorkLogPage /></ProtectedRoute>} />
 
             {/* Default Catch-all */}
             <Route path="*" element={<Navigate to="/dashboard" replace />} />

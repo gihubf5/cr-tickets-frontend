@@ -53,6 +53,11 @@ function getMenuItems(ut: string, allowSupportCreateTicket: boolean): MenuItem[]
     { id: 'releases', icon: <GitBranch size={20} />, label: 'Releases' },
     { id: 'reports', icon: <BarChart3 size={20} />, label: 'Reports & Analytics' },
     { id: 'taskAnalysis', icon: <BarChart3 size={20} />, label: 'Task Analysis' },
+    { id: 'currentTasks', icon: <CheckSquare size={20} />, label: 'My Current Tasks' },
+    { id: 'pastTickets', icon: <History size={20} />, label: 'My Past Tickets' },
+    { id: 'holdTickets', icon: <PauseCircle size={20} />, label: 'My Hold Tickets' },
+    { id: 'mySchedule', icon: <Calendar size={20} />, label: 'My Schedule' },
+    { id: 'logWork', icon: <Clock size={20} />, label: 'My Work Log' },
   ];
   if (ut === 'Team Lead') return [
     { id: 'dashboard', icon: <Home size={20} />, label: 'Dashboard' },
@@ -63,6 +68,11 @@ function getMenuItems(ut: string, allowSupportCreateTicket: boolean): MenuItem[]
     { id: 'taskAnalysis', icon: <BarChart3 size={20} />, label: 'Task Analysis' },
     { id: 'workloadForecast', icon: <Calendar size={20} />, label: 'Workload Forecast' },
     { id: 'leaveReport', icon: <Calendar size={20} />, label: 'Leave Report' },
+    { id: 'currentTasks', icon: <CheckSquare size={20} />, label: 'My Current Tasks' },
+    { id: 'pastTickets', icon: <History size={20} />, label: 'My Past Tickets' },
+    { id: 'holdTickets', icon: <PauseCircle size={20} />, label: 'My Hold Tickets' },
+    { id: 'mySchedule', icon: <Calendar size={20} />, label: 'My Schedule' },
+    { id: 'logWork', icon: <Clock size={20} />, label: 'My Work Log' },
   ];
   if (ut === 'Manager') return [
     { id: 'dashboard', icon: <Home size={20} />, label: 'Dashboard' },

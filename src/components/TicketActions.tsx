@@ -19,9 +19,11 @@ export function TicketActions({ ticket, onChanged }: { ticket: Ticket; onChanged
   const isAdmin = currentUser?.UserType === 'Admin';
   const isTeamLead = currentUser?.UserType === 'Team Lead';
   const isDeliveryManager = currentUser?.UserType === 'Delivery Manager';
-  const canTriage = isAdmin || isTeamLead;
+  const canTriage = isAdmin || isTeamLead || isDeliveryManager;
   const canDeliver = isAdmin || isDeliveryManager;
-  const isOwnDeveloper = currentUser?.UserType === 'Developer' && currentUser.User === ticket.Developer;
+  // Team Lead/Delivery Manager also take on development work themselves, so
+  // ownership is decided by username match, not by holding the "Developer" role.
+  const isOwnDeveloper = !!currentUser && currentUser.User === ticket.Developer;
   const isAssignedTester = currentUser?.UserType === 'Support Staff' && currentUser.User === ticket.Tester;
 
   const run = async (fn: () => Promise<any>, successMsg: string) => {
