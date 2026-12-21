@@ -4,7 +4,7 @@ import type { PageType } from '../types';
 import {
   Home, Ticket, PlusCircle, Users, ClipboardList, Calendar, BarChart3,
   UserCog, CheckSquare, History, PauseCircle, Clock, Search,
-  Bell, User, Menu, LogOut, X, Settings, GitBranch,
+  Bell, User, Menu, LogOut, X, Settings, GitBranch, Archive,
 } from 'lucide-react';
 
 interface MenuItem { id: PageType; icon: React.ReactNode; label: string }
@@ -17,7 +17,7 @@ const pageTitles: Record<string, string> = {
   devAssignments: 'Developer Assignments', schedule: 'Work Schedule',
   reports: 'Reports & Analytics', users: 'User Management', profile: 'My Profile', leaveReport: 'Leave Report',
   masters: 'Master Data', taskAnalysis: 'Task Analysis', workloadForecast: 'Workload Forecasting',
-  releases: 'Releases', testingQueue: 'Testing Queue',
+  releases: 'Releases', testingQueue: 'Testing Queue', archivedTickets: 'Archived Tickets',
 };
 
 function getMenuItems(ut: string, allowSupportCreateTicket: boolean): MenuItem[] {
@@ -25,6 +25,7 @@ function getMenuItems(ut: string, allowSupportCreateTicket: boolean): MenuItem[]
     { id: 'dashboard', icon: <Home size={20} />, label: 'Dashboard' },
     { id: 'tickets', icon: <Ticket size={20} />, label: 'All Tickets' },
     { id: 'createTicket', icon: <PlusCircle size={20} />, label: 'Create Ticket' },
+    { id: 'archivedTickets', icon: <Archive size={20} />, label: 'Archived Tickets' },
     { id: 'developers', icon: <Users size={20} />, label: 'Developers' },
     { id: 'devAssignments', icon: <ClipboardList size={20} />, label: 'Dev Assignments' },
     { id: 'schedule', icon: <Calendar size={20} />, label: 'Work Schedule' },
@@ -50,6 +51,7 @@ function getMenuItems(ut: string, allowSupportCreateTicket: boolean): MenuItem[]
     { id: 'dashboard', icon: <Home size={20} />, label: 'Dashboard' },
     { id: 'tickets', icon: <Ticket size={20} />, label: 'All Tickets' },
     { id: 'createTicket', icon: <PlusCircle size={20} />, label: 'Create Ticket' },
+    { id: 'archivedTickets', icon: <Archive size={20} />, label: 'Archived Tickets' },
     { id: 'releases', icon: <GitBranch size={20} />, label: 'Releases' },
     { id: 'reports', icon: <BarChart3 size={20} />, label: 'Reports & Analytics' },
     { id: 'taskAnalysis', icon: <BarChart3 size={20} />, label: 'Task Analysis' },
@@ -63,6 +65,7 @@ function getMenuItems(ut: string, allowSupportCreateTicket: boolean): MenuItem[]
     { id: 'dashboard', icon: <Home size={20} />, label: 'Dashboard' },
     { id: 'tickets', icon: <Ticket size={20} />, label: 'All Tickets' },
     { id: 'createTicket', icon: <PlusCircle size={20} />, label: 'Create Ticket' },
+    { id: 'archivedTickets', icon: <Archive size={20} />, label: 'Archived Tickets' },
     { id: 'releases', icon: <GitBranch size={20} />, label: 'Releases' },
     { id: 'schedule', icon: <Calendar size={20} />, label: 'Work Schedule' },
     { id: 'taskAnalysis', icon: <BarChart3 size={20} />, label: 'Task Analysis' },

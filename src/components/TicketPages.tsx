@@ -3,6 +3,7 @@ import { useStore, safeArr } from '../store';
 import { StatusBadge } from './Dashboard';
 import { TicketActions } from './TicketActions';
 import { TICKET_STATUSES } from '../statusFlow';
+import type { Ticket } from '../types';
 import {
   Search, PlusCircle, Eye, Paperclip,
   Save, Building2, GitBranch, Upload, ChevronLeft, Pencil, X,
@@ -101,6 +102,81 @@ export function AllTicketsPage() {
               </tr>
             ))}
             {filtered.length === 0 && <tr><td colSpan={9} className="px-4 py-10 text-center text-gray-400">No tickets found</td></tr>}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+/* ========== ARCHIVED TICKETS ==========
+   Old tickets soft-archived in the database cleanup - a separate, on-demand
+   lookup rather than part of the live working set, so it fetches its own data
+   instead of reading from the allTickets store slice. */
+export function ArchivedTicketsPage() {
+  const { callApi } = useStore();
+  const [search, setSearch] = useState('');
+  const [tickets, setTickets] = useState<Ticket[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [searched, setSearched] = useState(false);
+
+  const runSearch = async () => {
+    setLoading(true);
+    const r = await callApi('getArchivedTickets', { q: search });
+    setLoading(false);
+    setSearched(true);
+    if (r.success) setTickets(r.tickets || []);
+  };
+
+  useEffect(() => { runSearch(); }, []);
+
+  return (
+    <div className="bg-white rounded-xl p-4 md:p-6 shadow-sm border border-gray-100">
+      <div className="mb-5">
+        <h2 className="text-lg font-bold mb-1">Archived Tickets</h2>
+        <p className="text-sm text-gray-500 mb-4">Old tickets taken out of the active workflow during the database cleanup. Search by ticket no, client, description, or old release name.</p>
+        <div className="flex gap-2">
+          <div className="relative flex-1 max-w-md">
+            <Search size={16} className="absolute left-3 top-2.5 text-gray-400" />
+            <input value={search} onChange={e => setSearch(e.target.value)} onKeyDown={e => e.key === 'Enter' && runSearch()}
+              placeholder="Search archived tickets..."
+              className="pl-9 pr-3 py-2 border border-gray-200 rounded-lg text-sm w-full outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <button onClick={runSearch} disabled={loading}
+            className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 text-sm font-medium disabled:opacity-50">
+            {loading ? 'Searching...' : 'Search'}
+          </button>
+        </div>
+      </div>
+      <div className="overflow-x-auto -mx-4 md:mx-0">
+        <table className="w-full min-w-[900px]">
+          <thead><tr className="border-b border-gray-100">
+            {['Ticket No', 'Client', 'Description', 'Old Version', 'Status', 'Developer', 'Archived On'].map(h =>
+              <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">{h}</th>)}
+          </tr></thead>
+          <tbody className="divide-y divide-gray-50">
+            {tickets.map(t => (
+              <tr key={t.TicketNo} className="hover:bg-gray-50/50">
+                <td className="px-4 py-3 font-semibold text-sm">{t.TicketNo}</td>
+                <td className="px-4 py-3 text-sm">{t.Client}</td>
+                <td className="px-4 py-3 text-sm text-gray-500 max-w-[260px]">
+                  <div className="relative group/tooltip">
+                    <div className="truncate cursor-help">{t.Description}</div>
+                    <div className="invisible opacity-0 group-hover/tooltip:visible group-hover/tooltip:opacity-100 transition-all absolute z-[60] left-0 bottom-full mb-2 w-max max-w-xs sm:max-w-sm md:max-w-md lg:max-w-lg p-3 bg-gray-900 text-gray-50 text-xs rounded-lg shadow-xl whitespace-normal pointer-events-none leading-relaxed">
+                      {t.Description}
+                      <div className="absolute top-full left-4 border-4 border-transparent border-t-gray-900"></div>
+                    </div>
+                  </div>
+                </td>
+                <td className="px-4 py-3 text-xs font-semibold">{t.VersionReleaseNo || '—'}</td>
+                <td className="px-4 py-3"><StatusBadge status={t.Status} /></td>
+                <td className="px-4 py-3 text-sm">{t.Developer || '—'}</td>
+                <td className="px-4 py-3 text-sm text-gray-500 whitespace-nowrap">{t.ArchivedAt ? String(t.ArchivedAt).split('T')[0] : '—'}</td>
+              </tr>
+            ))}
+            {searched && !loading && tickets.length === 0 && (
+              <tr><td colSpan={7} className="px-4 py-10 text-center text-gray-400">No archived tickets found</td></tr>
+            )}
           </tbody>
         </table>
       </div>

@@ -7,7 +7,7 @@ import { Sidebar, Header } from './components/Layout';
 import { Dashboard } from './components/Dashboard';
 import {
   AllTicketsPage, CreateTicketPage, TicketDetailPage,
-  MyTicketsPage, SearchTicketsPage, ProfilePage
+  MyTicketsPage, SearchTicketsPage, ProfilePage, ArchivedTicketsPage
 } from './components/TicketPages';
 import {
   CurrentTasksPage, PastTicketsPage, HoldTicketsPage,
@@ -819,6 +819,7 @@ function AppRoutes() {
             
             {/* Admin-Only Routes */}
             <Route path="/tickets" element={<ProtectedRoute allowedRoles={['Admin', 'Delivery Manager', 'Team Lead', 'Manager']}><AllTicketsPage /></ProtectedRoute>} />
+            <Route path="/archivedTickets" element={<ProtectedRoute allowedRoles={['Admin', 'Team Lead', 'Delivery Manager']}><ArchivedTicketsPage /></ProtectedRoute>} />
             <Route path="/developers" element={<ProtectedRoute allowedRoles={['Admin']}><DevelopersPage /></ProtectedRoute>} />
             <Route path="/devAssignments" element={<ProtectedRoute allowedRoles={['Admin']}><DeveloperAssignmentsPage /></ProtectedRoute>} />
             <Route path="/schedule" element={<ProtectedRoute allowedRoles={['Admin', 'Team Lead']}><SchedulePage /></ProtectedRoute>} />

@@ -106,6 +106,7 @@ const routes: Record<string, (data: ApiPayload) => Promise<any>> = {
   }),
 
   getTickets: () => request('/api/tickets'),
+  getArchivedTickets: data => request(`/api/tickets/archived${data?.q ? `?q=${encodeURIComponent(data.q)}` : ''}`),
   createTicket: data => request('/api/tickets', { method: 'POST', body: JSON.stringify(data) }),
   updateTicket: data => request(`/api/tickets/${encodeURIComponent(data.ticketNo)}`, {
     method: 'PUT',

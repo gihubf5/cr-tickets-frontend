@@ -28,6 +28,7 @@ export interface Ticket {
   TestingRound?: number;
   HoldNote?: string;
   DeclinedReason?: string;
+  ArchivedAt?: string;
   Remarks: string;
   PayType: string;
   Department: string;
@@ -150,7 +151,7 @@ export interface AppNotification {
 
 export type PageType =
   | 'dashboard'
-  | 'tickets' | 'createTicket' | 'ticketDetail'
+  | 'tickets' | 'createTicket' | 'ticketDetail' | 'archivedTickets'
   | 'myTickets' | 'search'
   | 'currentTasks' | 'pastTickets' | 'holdTickets' | 'mySchedule' | 'logWork'
   | 'developers' | 'devAssignments' | 'schedule' | 'reports' | 'users' | 'masters'
