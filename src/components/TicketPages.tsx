@@ -184,6 +184,47 @@ export function ArchivedTicketsPage() {
   );
 }
 
+/* ========== AI IMPROVE (grammar fix + professional rewrite, used on both the
+   Create Ticket description field and the ticket-description edit box) ========== */
+function AiImproveButton({ text, onAccept }: { text: string; onAccept: (improved: string) => void }) {
+  const { callApi, showToast } = useStore();
+  const [loading, setLoading] = useState(false);
+  const [suggestion, setSuggestion] = useState<string | null>(null);
+
+  const run = async () => {
+    if (!text.trim()) return;
+    setLoading(true);
+    const r = await callApi('improveText', { text });
+    setLoading(false);
+    if (r.success) {
+      setSuggestion(r.improved);
+    } else {
+      showToast(r.error || 'AI request failed', 'error');
+    }
+  };
+
+  return (
+    <div className="mt-1.5">
+      <button type="button" onClick={run} disabled={loading || !text.trim()}
+        className="text-xs font-medium text-violet-600 hover:text-violet-700 disabled:text-gray-300 disabled:cursor-not-allowed">
+        {loading ? 'Improving...' : '✨ Improve with AI'}
+      </button>
+      {suggestion && (
+        <div className="mt-2 p-3 bg-violet-50 border border-violet-100 rounded-lg">
+          <p className="text-[11px] font-bold text-violet-400 uppercase tracking-wider mb-1">AI Suggestion</p>
+          <p className="text-sm whitespace-pre-wrap">{suggestion}</p>
+          <div className="flex gap-3 mt-2">
+            <button type="button" onClick={() => { onAccept(suggestion); setSuggestion(null); }}
+              className="text-xs font-semibold text-violet-700 hover:text-violet-900">Use this</button>
+            <button type="button" onClick={() => setSuggestion(null)}
+              className="text-xs font-medium text-gray-400 hover:text-gray-600">Dismiss</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /* ========== CREATE TICKET ========== */
 export function CreateTicketPage() {
   const { masterData, currentUser, allUsers, appSettings, callApi, showToast, navigate, refreshData, loadMasterData } = useStore();
@@ -327,7 +368,8 @@ export function CreateTicketPage() {
               </select></div>
           </div>
           <div><label className="block text-sm font-medium text-gray-700 mb-1">Description *</label>
-            <textarea value={description} onChange={e => setDescription(e.target.value)} className={inputCls} rows={4} placeholder="Describe the change request..." required /></div>
+            <textarea value={description} onChange={e => setDescription(e.target.value)} className={inputCls} rows={4} placeholder="Describe the change request..." required />
+            <AiImproveButton text={description} onAccept={setDescription} /></div>
           <div><label className="block text-sm font-medium text-gray-700 mb-1">Remarks</label>
             <textarea value={remarks} onChange={e => setRemarks(e.target.value)} className={inputCls} rows={2} placeholder="Additional remarks..." /></div>
           <div className="flex flex-col sm:flex-row gap-3 pt-2">
@@ -446,6 +488,7 @@ export function TicketDetailPage() {
             <div className="space-y-2">
               <textarea value={descriptionDraft} onChange={e => setDescriptionDraft(e.target.value)}
                 className="w-full px-3 py-2 border rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-500" rows={4} />
+              <AiImproveButton text={descriptionDraft} onAccept={setDescriptionDraft} />
               <div className="flex gap-2">
                 <button disabled={savingDescription || !descriptionDraft.trim()} onClick={saveDescription}
                   className="bg-blue-600 text-white px-3 py-1.5 rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-50 flex items-center gap-1">

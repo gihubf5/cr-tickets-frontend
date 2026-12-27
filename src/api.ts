@@ -144,6 +144,9 @@ const routes: Record<string, (data: ApiPayload) => Promise<any>> = {
   editTicketDescription: data => request(`/api/tickets/${encodeURIComponent(data.ticketNo)}/description`, {
     method: 'PUT', body: JSON.stringify({ description: data.description }),
   }),
+  improveText: data => request('/api/ai/improve-text', {
+    method: 'POST', body: JSON.stringify({ text: data.text }),
+  }),
   setEstimate: data => request(`/api/tickets/${encodeURIComponent(data.ticketNo)}/estimate`, {
     method: 'PUT', body: JSON.stringify({ estimatedHours: data.estimatedHours }),
   }),
