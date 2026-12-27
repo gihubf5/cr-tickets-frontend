@@ -385,6 +385,20 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
   }, [currentUser, initialized]); // eslint-disable-line
 
+  // A stale/expired session (e.g. the 1-day token outliving the "remembered"
+  // login) used to leave the app showing a logged-in shell with every data
+  // call silently failing - nothing ever told the user to log back in. api.ts
+  // detects that case, clears the dead token, and fires this event so we can
+  // drop back to a clean login screen instead.
+  useEffect(() => {
+    const onSessionExpired = () => {
+      logout();
+      showToast('Your session expired. Please log in again.', 'error');
+    };
+    window.addEventListener('auth:session-expired', onSessionExpired);
+    return () => window.removeEventListener('auth:session-expired', onSessionExpired);
+  }, [logout, showToast]);
+
   // Notifications
   useEffect(() => {
     setNotifications(generateNotifications(currentUser, allTickets, allComments));

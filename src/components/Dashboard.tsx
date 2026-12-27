@@ -1,7 +1,8 @@
-import React, { useMemo, useEffect } from 'react';
+import React, { useMemo, useEffect, useState } from 'react';
 import { useStore, safeArr } from '../store';
 import { getStatusColor } from '../utils';
-import { ACTIVE_DEV_STATUSES, PAST_DEV_STATUSES, NEEDS_REWORK_STATUS } from '../statusFlow';
+import { ACTIVE_DEV_STATUSES, PAST_DEV_STATUSES, NEEDS_REWORK_STATUS, TICKET_STATUSES } from '../statusFlow';
+import type { Ticket } from '../types';
 import {
   Ticket as TicketIcon, AlertCircle, Code, CheckCircle, Clock,
   Building2, GitBranch, Eye, Calendar, PlusCircle, AlertTriangle, Rocket,
@@ -37,6 +38,59 @@ function NeedsReworkBanner({ tickets, showDeveloper = true }: { tickets: { Ticke
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+/* ========== MY TICKETS BY STATUS (Developer/Team Lead/Delivery Manager's own work) ==========
+   One card per canonical status with a live count; clicking a card expands an
+   inline list of exactly those tickets - no separate page/route needed. */
+function MyStatusCards({ tickets, onView }: { tickets: Ticket[]; onView: (ticketNo: string) => void }) {
+  const [selected, setSelected] = useState<string | null>(null);
+
+  const counts = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const s of TICKET_STATUSES) map[s] = 0;
+    for (const t of tickets) if (map[t.Status] !== undefined) map[t.Status]++;
+    return map;
+  }, [tickets]);
+
+  const selectedTickets = useMemo(() => selected ? tickets.filter(t => t.Status === selected) : [], [tickets, selected]);
+
+  return (
+    <div className="bg-white rounded-xl p-4 md:p-6 shadow-sm border border-gray-100">
+      <h3 className="text-base font-semibold mb-4">My Tickets by Status</h3>
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        {TICKET_STATUSES.map(s => (
+          <button key={s} onClick={() => setSelected(selected === s ? null : s)}
+            className={`p-3 rounded-lg border text-left transition ${selected === s ? 'border-blue-500 bg-blue-50' : 'border-gray-100 bg-gray-50 hover:bg-gray-100'}`}>
+            <p className="text-2xl font-bold">{counts[s]}</p>
+            <p className="text-xs text-gray-500 mt-0.5 leading-tight">{s}</p>
+          </button>
+        ))}
+      </div>
+      {selected && (
+        <div className="border-t border-gray-100 mt-4 pt-4">
+          <div className="flex items-center justify-between mb-3">
+            <h4 className="text-sm font-semibold">{selected} ({selectedTickets.length})</h4>
+            <button onClick={() => setSelected(null)} className="text-xs text-gray-400 hover:text-gray-600">Close</button>
+          </div>
+          {selectedTickets.length === 0 ? <p className="text-sm text-gray-400 text-center py-6">No tickets</p> : (
+            <div className="space-y-2">
+              {selectedTickets.map(t => (
+                <div key={t.TicketNo} onClick={() => onView(t.TicketNo)}
+                  className="flex items-center justify-between p-3 bg-gray-50 rounded-lg cursor-pointer hover:bg-gray-100 transition">
+                  <div className="min-w-0 mr-3">
+                    <p className="font-semibold text-sm">{t.TicketNo}</p>
+                    <p className="text-xs text-gray-500 truncate">{t.Description}</p>
+                  </div>
+                  <StatusBadge status={t.Status} />
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -341,6 +395,7 @@ function DeveloperDashboard() {
           </div>
         ))}
       </div>
+      <MyStatusCards tickets={myAssigned} onView={viewTicket} />
       <div className="bg-white rounded-xl p-4 md:p-6 shadow-sm border border-gray-100">
         <h3 className="text-base font-semibold mb-4">My Assigned Tickets</h3>
         <div className="space-y-3">
@@ -445,9 +500,13 @@ function HRDashboard() {
 const PER_DEV_COLUMNS = [...ACTIVE_DEV_STATUSES, ...PAST_DEV_STATUSES];
 
 function TeamLeadManagerDashboard() {
-  const { allTickets, masterData, viewTicket } = useStore();
+  const { allTickets, masterData, currentUser, viewTicket } = useStore();
 
   const needsRework = useMemo(() => allTickets.filter(t => t.Status === NEEDS_REWORK_STATUS), [allTickets]);
+
+  // Team Lead also picks up development work themselves; Manager doesn't, so
+  // only Team Lead gets a personal "my tickets" breakdown here.
+  const myAssigned = useMemo(() => allTickets.filter(t => t.Developer === currentUser?.User), [allTickets, currentUser]);
 
   const breakdown = useMemo(() => safeArr(masterData?.developers).map(dev => {
     const devTickets = allTickets.filter(t => t.Developer === dev);
@@ -459,6 +518,7 @@ function TeamLeadManagerDashboard() {
   return (
     <div className="space-y-6">
       <NeedsReworkBanner tickets={needsRework} />
+      {currentUser?.UserType === 'Team Lead' && <MyStatusCards tickets={myAssigned} onView={viewTicket} />}
       <div className="bg-white rounded-xl p-4 md:p-6 shadow-sm border border-gray-100">
         <h3 className="text-base font-semibold mb-4">Ticket Status by Developer</h3>
         <div className="overflow-x-auto -mx-4 md:mx-0">
@@ -506,12 +566,13 @@ function TeamLeadManagerDashboard() {
 
 /* ========== DELIVERY MANAGER DASHBOARD ========== */
 function DeliveryManagerDashboard() {
-  const { allTickets, allReleases, loadReleases, viewTicket } = useStore();
+  const { allTickets, allReleases, loadReleases, currentUser, viewTicket } = useStore();
 
   useEffect(() => { loadReleases(); }, [loadReleases]);
 
   const needsRework = useMemo(() => allTickets.filter(t => t.Status === NEEDS_REWORK_STATUS), [allTickets]);
   const activeReleases = useMemo(() => allReleases.filter(r => ['Planning', 'Active'].includes(r.status)), [allReleases]);
+  const myAssigned = useMemo(() => allTickets.filter(t => t.Developer === currentUser?.User), [allTickets, currentUser]);
 
   const awaiting = useMemo(() => ({
     codeReview: allTickets.filter(t => t.Status === 'Code Review & Merge').length,
@@ -536,6 +597,7 @@ function DeliveryManagerDashboard() {
           </div>
         ))}
       </div>
+      <MyStatusCards tickets={myAssigned} onView={viewTicket} />
       <div className="bg-white rounded-xl p-4 md:p-6 shadow-sm border border-gray-100">
         <h3 className="text-base font-semibold mb-4 flex items-center gap-2"><Rocket size={16} /> Active Releases</h3>
         {activeReleases.length === 0 ? <p className="text-sm text-gray-400 text-center py-4">No Planning/Active releases</p> : (

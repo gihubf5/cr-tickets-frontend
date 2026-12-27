@@ -49,6 +49,16 @@ async function request(path: string, options: RequestInit = {}) {
   const body = text ? JSON.parse(text) : {};
 
   if (!response.ok) {
+    // A missing/expired/invalid token (not a role-based "Access denied.")
+    // means the stored session is dead - clear it and let the app know so it
+    // can drop back to a clean login screen instead of silently leaving the
+    // UI logged-in-looking but blank on every subsequent call.
+    const sessionDead = response.status === 401 || (response.status === 403 && body.error === 'Invalid or expired token.');
+    if (sessionDead && getToken()) {
+      localStorage.removeItem('authToken');
+      localStorage.removeItem('rememberedUser');
+      window.dispatchEvent(new Event('auth:session-expired'));
+    }
     return {
       success: false,
       error: body.error || body.message || `Request failed with status ${response.status}`,
@@ -83,7 +93,14 @@ const routes: Record<string, (data: ApiPayload) => Promise<any>> = {
     return result;
   },
   signup: data => request('/api/auth/signup', { method: 'POST', body: JSON.stringify(data) }),
-  getUsers: () => request(getToken() ? '/api/auth/users' : '/api/auth/public-users'),
+  // /api/auth/users and /api/auth/public-users return identical fields; the
+  // only difference is /users requires a valid token AND is Admin-only. Using
+  // it here broke the user list for any non-Admin (e.g. the Support Staff
+  // dropdown in Create Ticket) whenever they had a valid token, and broke the
+  // login screen's user picker whenever a stale/expired token happened to be
+  // sitting in localStorage. Always use the public route - it's exactly what
+  // it exists for.
+  getUsers: () => request('/api/auth/public-users'),
   updateUserProfile: data => request('/api/auth/profile', { method: 'PUT', body: JSON.stringify(data) }),
 
   getMasterData: () => request('/api/master-data'),
