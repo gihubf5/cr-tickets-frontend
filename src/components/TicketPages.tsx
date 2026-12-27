@@ -6,7 +6,7 @@ import { TICKET_STATUSES } from '../statusFlow';
 import type { Ticket } from '../types';
 import {
   Search, PlusCircle, Eye, Paperclip,
-  Save, Building2, GitBranch, Upload, ChevronLeft, Pencil, X,
+  Save, Building2, GitBranch, Upload, ChevronLeft, Pencil, X, Copy, Check,
 } from 'lucide-react';
 
 /* ========== ALL TICKETS (Admin) ========== */
@@ -352,6 +352,7 @@ export function TicketDetailPage() {
   const [editingDescription, setEditingDescription] = useState(false);
   const [descriptionDraft, setDescriptionDraft] = useState('');
   const [savingDescription, setSavingDescription] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   const ticket = useMemo(() => allTickets.find(t => t.TicketNo === selectedTicketNo), [allTickets, selectedTicketNo]);
   const logs = useMemo(() => developerLogs.filter(l => l.TicketNo === selectedTicketNo), [developerLogs, selectedTicketNo]);
@@ -385,6 +386,18 @@ export function TicketDetailPage() {
     <div><p className="text-[11px] font-bold text-gray-400 uppercase tracking-wider">{label}</p><p className="font-medium text-sm mt-0.5">{value || '—'}</p></div>
   );
 
+  const copyTicketDetails = async () => {
+    const text = [
+      `Ticket Ref# : ${ticket.TicketNo}`,
+      `RADAR TASK  : ${ticket.RadarTaskId || '-'}`,
+      `Developer   : ${ticket.Developer || '-'}`,
+      `Tagged Ver  : ${ticket.VersionReleaseNo || '-'}`,
+    ].join('\n');
+    await navigator.clipboard.writeText(text);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       <button onClick={() => navigate('dashboard')} className="flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-700 transition">
@@ -393,7 +406,13 @@ export function TicketDetailPage() {
       <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
         <div className="flex flex-col sm:flex-row justify-between items-start gap-3 mb-6">
           <div>
-            <h2 className="text-xl font-bold">{ticket.TicketNo}</h2>
+            <div className="flex items-center gap-2">
+              <h2 className="text-xl font-bold">{ticket.TicketNo}</h2>
+              <button onClick={copyTicketDetails} title="Copy ticket details"
+                className="text-gray-400 hover:text-blue-600 transition">
+                {copied ? <Check size={16} className="text-green-600" /> : <Copy size={16} />}
+              </button>
+            </div>
             <StatusBadge status={ticket.Status} />
           </div>
         </div>
