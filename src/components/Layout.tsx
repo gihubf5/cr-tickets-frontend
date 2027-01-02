@@ -18,7 +18,7 @@ const pageTitles: Record<string, string> = {
   reports: 'Reports & Analytics', users: 'User Management', profile: 'My Profile', leaveReport: 'Leave Report',
   masters: 'Master Data', taskAnalysis: 'Task Analysis', workloadForecast: 'Workload Forecasting',
   releases: 'Releases', testingQueue: 'Testing Queue', archivedTickets: 'Archived Tickets',
-  ticketStatusReport: 'Ticket Status Report',
+  ticketStatusReport: 'Ticket Status Report', reassignmentReport: 'Reassignment Report',
 };
 
 function getMenuItems(ut: string, allowSupportCreateTicket: boolean): MenuItem[] {
@@ -33,6 +33,7 @@ function getMenuItems(ut: string, allowSupportCreateTicket: boolean): MenuItem[]
     { id: 'reports', icon: <BarChart3 size={20} />, label: 'Reports & Analytics' },
     { id: 'taskAnalysis', icon: <BarChart3 size={20} />, label: 'Task Analysis' },
     { id: 'ticketStatusReport', icon: <BarChart3 size={20} />, label: 'Ticket Status Report' },
+    { id: 'reassignmentReport', icon: <History size={20} />, label: 'Reassignment Report' },
     { id: 'workloadForecast', icon: <Calendar size={20} />, label: 'Workload Forecast' },
     { id: 'leaveReport', icon: <Calendar size={20} />, label: 'Leave Report' },
     { id: 'users', icon: <UserCog size={20} />, label: 'User Management' },
@@ -56,6 +57,7 @@ function getMenuItems(ut: string, allowSupportCreateTicket: boolean): MenuItem[]
     { id: 'releases', icon: <GitBranch size={20} />, label: 'Releases' },
     { id: 'reports', icon: <BarChart3 size={20} />, label: 'Reports & Analytics' },
     { id: 'taskAnalysis', icon: <BarChart3 size={20} />, label: 'Task Analysis' },
+    { id: 'reassignmentReport', icon: <History size={20} />, label: 'Reassignment Report' },
     { id: 'currentTasks', icon: <CheckSquare size={20} />, label: 'My Current Tasks' },
     { id: 'pastTickets', icon: <History size={20} />, label: 'My Past Tickets' },
     { id: 'holdTickets', icon: <PauseCircle size={20} />, label: 'My Hold Tickets' },
@@ -70,6 +72,7 @@ function getMenuItems(ut: string, allowSupportCreateTicket: boolean): MenuItem[]
     { id: 'schedule', icon: <Calendar size={20} />, label: 'Work Schedule' },
     { id: 'taskAnalysis', icon: <BarChart3 size={20} />, label: 'Task Analysis' },
     { id: 'workloadForecast', icon: <Calendar size={20} />, label: 'Workload Forecast' },
+    { id: 'reassignmentReport', icon: <History size={20} />, label: 'Reassignment Report' },
     { id: 'leaveReport', icon: <Calendar size={20} />, label: 'Leave Report' },
     { id: 'currentTasks', icon: <CheckSquare size={20} />, label: 'My Current Tasks' },
     { id: 'pastTickets', icon: <History size={20} />, label: 'My Past Tickets' },

@@ -160,14 +160,23 @@ const routes: Record<string, (data: ApiPayload) => Promise<any>> = {
     method: 'PUT', body: JSON.stringify({ tester: data.tester }),
   }),
   reassignDeveloper: data => request(`/api/tickets/${encodeURIComponent(data.ticketNo)}/reassign-developer`, {
-    method: 'PUT', body: JSON.stringify({ developer: data.developer }),
+    method: 'PUT', body: JSON.stringify({ developer: data.developer, remark: data.remark }),
   }),
   moveRelease: data => request(`/api/tickets/${encodeURIComponent(data.ticketNo)}/move-release`, {
-    method: 'PUT', body: JSON.stringify({ releaseId: data.releaseId }),
+    method: 'PUT', body: JSON.stringify({ releaseId: data.releaseId, remark: data.remark }),
   }),
   reassignTester: data => request(`/api/tickets/${encodeURIComponent(data.ticketNo)}/reassign-tester`, {
-    method: 'PUT', body: JSON.stringify({ tester: data.tester }),
+    method: 'PUT', body: JSON.stringify({ tester: data.tester, remark: data.remark }),
   }),
+  getReassignments: data => {
+    const params = new URLSearchParams();
+    if (data?.type) params.set('type', data.type);
+    if (data?.from) params.set('from', data.from);
+    if (data?.to) params.set('to', data.to);
+    if (data?.q) params.set('q', data.q);
+    const qs = params.toString();
+    return request(`/api/tickets/reassignments${qs ? `?${qs}` : ''}`);
+  },
   submitTestResult: data => request(`/api/tickets/${encodeURIComponent(data.ticketNo)}/test-result`, {
     method: 'POST',
     body: JSON.stringify({ testCases: data.testCases, overallResult: data.overallResult, remarks: data.remarks }),

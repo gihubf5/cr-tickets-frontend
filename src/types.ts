@@ -155,6 +155,6 @@ export type PageType =
   | 'myTickets' | 'search'
   | 'currentTasks' | 'pastTickets' | 'holdTickets' | 'mySchedule' | 'logWork'
   | 'developers' | 'devAssignments' | 'schedule' | 'reports' | 'users' | 'masters'
-  | 'leaveReport' | 'taskAnalysis' | 'workloadForecast' | 'ticketStatusReport'
+  | 'leaveReport' | 'taskAnalysis' | 'workloadForecast' | 'ticketStatusReport' | 'reassignmentReport'
   | 'releases' | 'testingQueue'
   | 'profile';

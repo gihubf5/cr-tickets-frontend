@@ -216,6 +216,9 @@ export function ManageTicket({ ticket, onChanged }: { ticket: Ticket; onChanged:
   const [developer, setDeveloper] = useState('');
   const [releaseId, setReleaseId] = useState('');
   const [tester, setTester] = useState('');
+  const [devRemark, setDevRemark] = useState('');
+  const [releaseRemark, setReleaseRemark] = useState('');
+  const [testerRemark, setTesterRemark] = useState('');
 
   const role = currentUser?.UserType || '';
   const canTriage = ['Admin', 'Team Lead', 'Delivery Manager'].includes(role);
@@ -239,6 +242,11 @@ export function ManageTicket({ ticket, onChanged }: { ticket: Ticket; onChanged:
     setBusy(false);
   };
 
+  const remarkBox = (value: string, onChange: (v: string) => void, placeholder: string) => (
+    <textarea value={value} onChange={e => onChange(e.target.value)} rows={2} placeholder={placeholder}
+      className={`${selCls} mt-2 resize-y`} />
+  );
+
   const row = (label: string, control: React.ReactNode, hint?: string) => (
     <div>
       <p className="text-xs font-semibold text-gray-500 mb-1">{label}</p>
@@ -256,13 +264,15 @@ export function ManageTicket({ ticket, onChanged }: { ticket: Ticket; onChanged:
             <option value="">Select new developer...</option>
             {safeArr(masterData?.developers).filter(d => d !== ticket.Developer).map(d => <option key={d} value={d}>{d}</option>)}
           </select>
-          <button disabled={busy || !developer} className={btnCls}
+          <button disabled={busy || !developer || !devRemark.trim()} className={btnCls}
             onClick={() => {
               if (window.confirm(`Reassign ${ticket.TicketNo} from ${ticket.Developer || 'nobody'} to ${developer}?`))
-                run(() => callApi('reassignDeveloper', { ticketNo: ticket.TicketNo, developer }), 'Developer reassigned!', () => setDeveloper(''));
+                run(() => callApi('reassignDeveloper', { ticketNo: ticket.TicketNo, developer, remark: devRemark.trim() }),
+                  'Developer reassigned!', () => { setDeveloper(''); setDevRemark(''); });
             }}>
             Reassign
           </button>
+          <div className="sm:col-span-2">{remarkBox(devRemark, setDevRemark, 'Remark (required): why is this ticket being reassigned?')}</div>
         </div>,
         'Logged work stays with the previous developer. Their upcoming schedule for this ticket is removed so the new developer can plan it.'
       )}
@@ -273,14 +283,16 @@ export function ManageTicket({ ticket, onChanged }: { ticket: Ticket; onChanged:
             <option value="">Select release...</option>
             {otherReleases.map(r => <option key={r.id} value={r.id}>{r.name} ({r.releaseType})</option>)}
           </select>
-          <button disabled={busy || !releaseId} className={btnCls}
+          <button disabled={busy || !releaseId || !releaseRemark.trim()} className={btnCls}
             onClick={() => {
               const target = otherReleases.find(r => String(r.id) === releaseId);
               if (window.confirm(`Move ${ticket.TicketNo} from ${ticket.VersionReleaseNo} to ${target?.name}?`))
-                run(() => callApi('moveRelease', { ticketNo: ticket.TicketNo, releaseId: Number(releaseId) }), 'Moved to release!', () => setReleaseId(''));
+                run(() => callApi('moveRelease', { ticketNo: ticket.TicketNo, releaseId: Number(releaseId), remark: releaseRemark.trim() }),
+                  'Moved to release!', () => { setReleaseId(''); setReleaseRemark(''); });
             }}>
             Move
           </button>
+          <div className="sm:col-span-2">{remarkBox(releaseRemark, setReleaseRemark, 'Remark (required): why is this ticket moving to another release?')}</div>
         </div>,
         'The ticket keeps its current status. Only open releases whose freeze date hasn\'t passed are listed.'
       )}
@@ -291,10 +303,12 @@ export function ManageTicket({ ticket, onChanged }: { ticket: Ticket; onChanged:
             <option value="">Select new tester...</option>
             {safeArr(masterData?.supportStaff).filter(s => s !== ticket.Tester).map(s => <option key={s} value={s}>{s}</option>)}
           </select>
-          <button disabled={busy || !tester} className={btnCls}
-            onClick={() => run(() => callApi('reassignTester', { ticketNo: ticket.TicketNo, tester }), 'Tester reassigned!', () => setTester(''))}>
+          <button disabled={busy || !tester || !testerRemark.trim()} className={btnCls}
+            onClick={() => run(() => callApi('reassignTester', { ticketNo: ticket.TicketNo, tester, remark: testerRemark.trim() }),
+              'Tester reassigned!', () => { setTester(''); setTesterRemark(''); })}>
             Reassign
           </button>
+          <div className="sm:col-span-2">{remarkBox(testerRemark, setTesterRemark, 'Remark (required): why is the tester being changed?')}</div>
         </div>
       )}
     </div>

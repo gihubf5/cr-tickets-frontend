@@ -20,6 +20,7 @@ import {
 import { MasterDataPage } from './components/MasterDataPage';
 import { TaskAnalysisPage } from './components/TaskAnalysisPage';
 import { TicketStatusReportPage } from './components/TicketStatusReportPage';
+import { ReassignmentReportPage } from './components/ReassignmentReportPage';
 import { ReleasesPage, ReleaseModal } from './components/ReleasesPage';
 import { TestingQueuePage } from './components/TestingQueuePage';
 import type { MasterEntry, MasterType, ReleaseOption } from './types';
@@ -837,6 +838,7 @@ function AppRoutes() {
             {/* Admin + Developer Routes */}
             <Route path="/taskAnalysis" element={<ProtectedRoute allowedRoles={['Admin', 'Developer', 'Team Lead', 'Manager', 'Delivery Manager']}><TaskAnalysisPage /></ProtectedRoute>} />
             <Route path="/ticketStatusReport" element={<ProtectedRoute allowedRoles={['Admin']}><TicketStatusReportPage /></ProtectedRoute>} />
+            <Route path="/reassignmentReport" element={<ProtectedRoute allowedRoles={['Admin', 'Team Lead', 'Delivery Manager']}><ReassignmentReportPage /></ProtectedRoute>} />
 
             {/* Support Staff Routes (Allowing Admins fallback access) */}
             <Route path="/myTickets" element={<ProtectedRoute allowedRoles={['Admin', 'Support Staff']}><MyTicketsPage /></ProtectedRoute>} />
