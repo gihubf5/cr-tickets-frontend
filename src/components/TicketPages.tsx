@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { useStore, safeArr } from '../store';
 import { StatusBadge } from './Dashboard';
-import { TicketActions } from './TicketActions';
+import { TicketActions, ManageTicket } from './TicketActions';
 import { TICKET_STATUSES } from '../statusFlow';
 import type { Ticket } from '../types';
 import {
@@ -578,6 +578,7 @@ export function TicketDetailPage() {
           <h4 className="font-semibold mb-4 flex items-center gap-2"><Save size={16} /> Next Action</h4>
           <TicketActions ticket={ticket} onChanged={refreshData} />
         </div>
+        <ManageTicket ticket={ticket} onChanged={refreshData} />
       </div>
     </div>
   );

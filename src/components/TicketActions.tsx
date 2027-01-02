@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import React, { useState } from 'react';
 import { useStore, safeArr } from '../store';
 import type { Ticket } from '../types';
 
@@ -202,4 +202,101 @@ export function TicketActions({ ticket, onChanged }: { ticket: Ticket; onChanged
   }
 
   return <p className="text-sm text-gray-400 italic">No action available for you on this ticket right now.</p>;
+}
+
+const REASSIGNABLE_DEV_STATUSES = ['Not Estimated', 'Estimated', 'Scheduled', 'Under Development', 'Hold', 'Development Testing In Progress'];
+
+/* ========== MANAGE TICKET ==========
+   Corrections outside the normal forward flow: hand the ticket to another
+   developer or tester, or move it to a different release. Admin/Team Lead/
+   Delivery Manager only (tester changes: Admin/Delivery Manager). */
+export function ManageTicket({ ticket, onChanged }: { ticket: Ticket; onChanged: () => void | Promise<void> }) {
+  const { currentUser, masterData, callApi, showToast } = useStore();
+  const [busy, setBusy] = useState(false);
+  const [developer, setDeveloper] = useState('');
+  const [releaseId, setReleaseId] = useState('');
+  const [tester, setTester] = useState('');
+
+  const role = currentUser?.UserType || '';
+  const canTriage = ['Admin', 'Team Lead', 'Delivery Manager'].includes(role);
+  const canDeliver = ['Admin', 'Delivery Manager'].includes(role);
+
+  const canChangeDeveloper = canTriage && REASSIGNABLE_DEV_STATUSES.includes(ticket.Status);
+  const canMoveRelease = canTriage && !!ticket.ReleaseId && !['Released', 'Declined'].includes(ticket.Status);
+  const canChangeTester = canDeliver && ticket.Status === 'Under Testing';
+  if (!canChangeDeveloper && !canMoveRelease && !canChangeTester) return null;
+
+  const today = new Date().toISOString().split('T')[0];
+  const otherReleases = safeArr(masterData?.releases)
+    .filter(r => r.id !== ticket.ReleaseId && ['Planning', 'Active'].includes(r.status))
+    .filter(r => !r.plannedDevFreezeDate || today <= String(r.plannedDevFreezeDate).split('T')[0]);
+
+  const run = async (fn: () => Promise<any>, successMsg: string, reset: () => void) => {
+    setBusy(true);
+    const r = await fn();
+    if (r.success) { showToast(successMsg); reset(); await onChanged(); }
+    else showToast(r.error || 'Action failed', 'error');
+    setBusy(false);
+  };
+
+  const row = (label: string, control: React.ReactNode, hint?: string) => (
+    <div>
+      <p className="text-xs font-semibold text-gray-500 mb-1">{label}</p>
+      {control}
+      {hint && <p className="text-xs text-gray-400 mt-1">{hint}</p>}
+    </div>
+  );
+
+  return (
+    <div className="border-t pt-6 mt-6 space-y-4">
+      <h4 className="font-semibold">Manage Ticket</h4>
+      {canChangeDeveloper && row(`Change Developer (currently ${ticket.Developer || 'none'})`,
+        <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2">
+          <select value={developer} onChange={e => setDeveloper(e.target.value)} className={selCls}>
+            <option value="">Select new developer...</option>
+            {safeArr(masterData?.developers).filter(d => d !== ticket.Developer).map(d => <option key={d} value={d}>{d}</option>)}
+          </select>
+          <button disabled={busy || !developer} className={btnCls}
+            onClick={() => {
+              if (window.confirm(`Reassign ${ticket.TicketNo} from ${ticket.Developer || 'nobody'} to ${developer}?`))
+                run(() => callApi('reassignDeveloper', { ticketNo: ticket.TicketNo, developer }), 'Developer reassigned!', () => setDeveloper(''));
+            }}>
+            Reassign
+          </button>
+        </div>,
+        'Logged work stays with the previous developer. Their upcoming schedule for this ticket is removed so the new developer can plan it.'
+      )}
+
+      {canMoveRelease && row(`Move to Another Release (currently ${ticket.VersionReleaseNo || '—'})`,
+        <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2">
+          <select value={releaseId} onChange={e => setReleaseId(e.target.value)} className={selCls}>
+            <option value="">Select release...</option>
+            {otherReleases.map(r => <option key={r.id} value={r.id}>{r.name} ({r.releaseType})</option>)}
+          </select>
+          <button disabled={busy || !releaseId} className={btnCls}
+            onClick={() => {
+              const target = otherReleases.find(r => String(r.id) === releaseId);
+              if (window.confirm(`Move ${ticket.TicketNo} from ${ticket.VersionReleaseNo} to ${target?.name}?`))
+                run(() => callApi('moveRelease', { ticketNo: ticket.TicketNo, releaseId: Number(releaseId) }), 'Moved to release!', () => setReleaseId(''));
+            }}>
+            Move
+          </button>
+        </div>,
+        'The ticket keeps its current status. Only open releases whose freeze date hasn\'t passed are listed.'
+      )}
+
+      {canChangeTester && row(`Change Tester (currently ${ticket.Tester || 'none'})`,
+        <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2">
+          <select value={tester} onChange={e => setTester(e.target.value)} className={selCls}>
+            <option value="">Select new tester...</option>
+            {safeArr(masterData?.supportStaff).filter(s => s !== ticket.Tester).map(s => <option key={s} value={s}>{s}</option>)}
+          </select>
+          <button disabled={busy || !tester} className={btnCls}
+            onClick={() => run(() => callApi('reassignTester', { ticketNo: ticket.TicketNo, tester }), 'Tester reassigned!', () => setTester(''))}>
+            Reassign
+          </button>
+        </div>
+      )}
+    </div>
+  );
 }

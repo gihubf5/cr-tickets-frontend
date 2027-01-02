@@ -159,6 +159,15 @@ const routes: Record<string, (data: ApiPayload) => Promise<any>> = {
   assignTester: data => request(`/api/tickets/${encodeURIComponent(data.ticketNo)}/tester`, {
     method: 'PUT', body: JSON.stringify({ tester: data.tester }),
   }),
+  reassignDeveloper: data => request(`/api/tickets/${encodeURIComponent(data.ticketNo)}/reassign-developer`, {
+    method: 'PUT', body: JSON.stringify({ developer: data.developer }),
+  }),
+  moveRelease: data => request(`/api/tickets/${encodeURIComponent(data.ticketNo)}/move-release`, {
+    method: 'PUT', body: JSON.stringify({ releaseId: data.releaseId }),
+  }),
+  reassignTester: data => request(`/api/tickets/${encodeURIComponent(data.ticketNo)}/reassign-tester`, {
+    method: 'PUT', body: JSON.stringify({ tester: data.tester }),
+  }),
   submitTestResult: data => request(`/api/tickets/${encodeURIComponent(data.ticketNo)}/test-result`, {
     method: 'POST',
     body: JSON.stringify({ testCases: data.testCases, overallResult: data.overallResult, remarks: data.remarks }),
